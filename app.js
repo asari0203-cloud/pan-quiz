@@ -46,8 +46,8 @@ function nav() {
   const text = view === 'text' || view === 'lesson', st = view === 'stat' || view === 'eres', on = quiz && quiz.i < quiz.items.length;
   $('#nav').replaceChildren(
     h('button', { id: 'nv-q', type: 'button', 'aria-current': text || st ? 'false' : 'page', onclick: () => go(on ? 'quiz' : 'home') }, Icon('bagel'), 'クイズ'),
-    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('epi'), 'テキスト'),
-    h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('pretzel'), '模試・分析'));
+    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('melon'), 'テキスト'),
+    h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('curry'), '模試・分析'));
 }
 function textView() {
   const read = L.filter(x => Store.get(x.id)?.r).length, first = L.find(x => !Store.get(x.id)?.r);
@@ -87,7 +87,18 @@ const NS = 'http://www.w3.org/2000/svg';
 const s = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const i in a) e.setAttribute(i, a[i]); e.append(...k); return e; };
 Fig.init(h, s);
 const SHAPE = 'M22 92Q15 92 15 85V46Q4 41 4 28Q4 7 32 7H68Q96 7 96 28Q96 41 85 46V85Q85 92 78 92Z';
-function slice(ch, rate) { // 正解した割合だけ、下から焼き色が付く
+// 2級はバゲット。正解した割合だけ、左の端から焼き色が付く
+function baguette(ch, rate) {
+  const box = { x: 2, y: 32, width: 96, height: 34, rx: 17 };
+  return s('svg', { viewBox: '0 9 100 80', 'aria-hidden': 'true' }, s('g', { transform: 'rotate(32 50 49)' },
+    s('clipPath', { id: 'c' + ch }, s('rect', box)),
+    s('rect', { ...box, style: 'fill:var(--crumb)' }),
+    s('rect', { x: 2, y: 32, width: 96 * rate, height: 34, 'clip-path': `url(#c${ch})`, style: 'fill:var(--toast)' }),
+    s('path', { d: 'M17 40L29 58M35 40L47 58M53 40L65 58M71 40L83 58', 'stroke-width': 5, 'stroke-linecap': 'round', style: 'fill:none;stroke:var(--cut)' }),
+    s('rect', { ...box, 'stroke-width': 6, style: 'fill:none;stroke:var(--crust)' })));
+}
+function slice(ch, rate) { // 3級は食パン。正解した割合だけ、下から焼き色が付く
+  if (set.g === 2) return baguette(ch, rate);
   const y = 92 - 85 * rate;
   return s('svg', { viewBox: '0 0 100 98', 'aria-hidden': 'true' },
     s('clipPath', { id: 'c' + ch }, s('path', { d: SHAPE })),

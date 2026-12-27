@@ -106,6 +106,7 @@ footer{border-top:1px solid var(--line);color:var(--sub);font-size:14px;padding-
 .row span .ic{width:28px;height:28px;vertical-align:-8px;margin-inline-end:8px}.toc h2 .ic{width:28px;height:28px;vertical-align:-6px}
 /* 2級: こげ茶。濃い面の上では、文字と部品の色を明るい側へまとめて切り替える */
 :root[data-g="2"]{--bg:light-dark(#fcf7f1,#1b120d);--ink:light-dark(#2f1a10,#f6e6d6);--sub:light-dark(#6d5242,#cfb29c);--field:light-dark(#56301c,#4d2c1c);--sel:light-dark(#ecd5bd,#5d3a26);--crust:light-dark(#6b3a1e,#cf8f5c);--crumb:light-dark(#f2e3d3,#382318);--toast:light-dark(#b0703f,#b97443);--line:light-dark(#dfcdbb,#4c3427);--btn:light-dark(#4a2817,#f6e6d6);--btnt:light-dark(#fff,#2a180e)}
-:root[data-g="2"] :is(header,.top,.pts,.score,.exbar){--ink:#fdf0e0;--sub:#e6c9ae;--btn:#fdf0e0;--btnt:#4a2817;--crust:#c4834a;--crumb:#f8e8d0;--toast:#d9914c;--line:#8a5b3e;--jam:#ffb3c2;--bg:#3f2212;color:var(--ink)}
+:root[data-g="2"] :is(header,.top,.pts,.score,.exbar){--ink:#fdf0e0;--sub:#e6c9ae;--btn:#fdf0e0;--btnt:#4a2817;--crust:#c4834a;--crumb:#f8e8d0;--toast:#cf8238;--cut:#e8c79c;--line:#8a5b3e;--jam:#ffb3c2;--bg:#3f2212;color:var(--ink)}
 :root[data-g="2"] #nav [aria-current=page]{--icf:#c27a3c}
 @media(max-width:640px){#nav .ic{width:23px;height:23px;margin-inline-end:4px}#nav button{padding-inline:4px;font-size:16px}}
+:root[data-g="2"] .slice[aria-pressed=false] svg{opacity:.62}
