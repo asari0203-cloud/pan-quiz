@@ -1,0 +1,13 @@
+// パンのアイコン。色はテーマの変数に合わせる。文字の横に置く飾りなので、読み上げの対象にしない
+const Icon = (() => {
+  const L = 'stroke="var(--icl,var(--crust))" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"', F = 'fill="var(--icf,var(--toast))"', N = 'fill="none"', W = 'stroke="var(--ich,var(--crumb))" stroke-width="1.8" stroke-linecap="round"';
+  const D = {
+    croissant: `<g ${F} ${L}><path d="M9.5 13C5.5 14.5 2 18.5 1.5 24C1.4 25.8 3 26.3 4.2 25.2C6.3 23 8.8 21.5 11.5 21Z"/><path d="M22.5 13C26.5 14.5 30 18.5 30.5 24C30.6 25.8 29 26.3 27.8 25.2C25.7 23 23.2 21.5 20.5 21Z"/><path d="M12.5 9.2C9.5 9.5 7.3 11.2 6.8 13.8C6.5 17 8.5 20.8 12.3 21.6L15 14Z"/><path d="M19.5 9.2C22.5 9.5 24.7 11.2 25.2 13.8C25.5 17 23.5 20.8 19.7 21.6L17 14Z"/><path d="M16 7.5C12.8 7.5 11 9.2 11 12C11 16 12.5 20.3 13.6 21.9C15 22.7 17 22.7 18.4 21.9C19.5 20.3 21 16 21 12C21 9.2 19.2 7.5 16 7.5Z"/></g><path ${N} ${W} d="M14.3 11.2C14.2 13.3 14.6 15.5 15.2 17.5"/>`,
+    bagel: `<path fill-rule="evenodd" ${F} ${L} d="M16 3.5A12.5 12.5 0 1 0 16 28.5A12.5 12.5 0 1 0 16 3.5ZM16 12A4 4 0 1 1 16 20A4 4 0 1 1 16 12Z"/><path ${N} ${W} d="M9 10.5l1 1M15.5 7.2h1.3M22 10l-1 1.2M24 16.5v1.2M20.5 22.8l-1-.9M12.5 23.5l.8-1M7.7 17.3l1.2-.3"/>`,
+    epi: `<path ${N} ${L} d="M7 27.5L24 6"/><g ${F} ${L}><path d="M24 7.5C22.5 4.5 24.5 2.5 28.5 2.5C29 6.5 27 8.5 24 7.5Z"/><path d="M20.5 11.5C16 11 14.5 8 16.5 4.5C20.5 5.5 22 8 20.5 11.5Z"/><path d="M20 12.5C21 16.5 24 17.7 27.8 15.5C26.5 11.7 23.5 10.5 20 12.5Z"/><path d="M15.3 18C11 17.5 9.3 14.5 11 11C15 12 16.7 14.5 15.3 18Z"/><path d="M14.8 19.2C15.8 23 18.8 24.2 22.5 22C21.2 18.3 18.2 17.2 14.8 19.2Z"/><path d="M10 24.5C6 24.3 4 21.5 5.2 18C9 18.6 11 21 10 24.5Z"/></g>`,
+    pretzel: `<g ${N} stroke-linecap="round" stroke-linejoin="round"><path id="a" stroke="var(--icl,var(--crust))" stroke-width="6.4" d="M10 26L19.5 16.5C24 12 28.5 8.5 25.5 6C22 3.3 17.5 6 16 10.5C14.5 6 10 3.3 6.5 6C3.5 8.5 8 12 12.5 16.5L22 26"/><path stroke="var(--icf,var(--toast))" stroke-width="3" d="M10 26L19.5 16.5C24 12 28.5 8.5 25.5 6C22 3.3 17.5 6 16 10.5C14.5 6 10 3.3 6.5 6C3.5 8.5 8 12 12.5 16.5L22 26"/></g>`.replace(' id="a"', ''),
+    baguette: `<g transform="rotate(-38 16 16)"><rect ${F} ${L} x="1.5" y="11" width="29" height="10" rx="5"/><path ${N} ${W} d="M7 18.5l3-5M13 18.5l3-5M19 18.5l3-5"/></g>`,
+    loaf: `<path ${F} ${L} d="M6 27V14.5C3 13.5 2.5 6 9.5 6C10.8 3.8 15 3.8 16 6C17 3.8 21.2 3.8 22.5 6C29.5 6 29 13.5 26 14.5V27Z"/><path ${N} ${W} d="M11 12v9M16 12v9M21 12v9"/>`,
+  };
+  return (name, cls = '') => { const e = document.createElement('span'); e.className = 'ic ' + cls; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<svg viewBox="0 0 32 32">${D[name]}</svg>`; return e; };
+})();

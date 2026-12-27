@@ -1,0 +1,386 @@
+{
+const $ = s => document.querySelector(s), app = $('#app');
+// 文字は必ず textContent で入れる
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && k !== 'list' ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
+};
+const COUNTS = [10, 20, 0], CAPS = [10, 20, 30, 0];
+let QA = [], LA = [], CHS = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {};
+let set = { ch: [1, 2, 3, 4, 5, 6, 7], n: 10, scope: 'all', cap: 20, g: 3 };
+try { set = { ...set, ...JSON.parse(localStorage.getItem('pancier-set')) }; } catch {}
+const saveSet = () => { try { localStorage.setItem('pancier-set', JSON.stringify(set)); } catch {} };
+const saveQuiz = () => { try { localStorage.setItem('pancier-quiz', JSON.stringify(quiz)); } catch {} };
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+const SCOPES = {
+  all: ['すべて', () => true],
+  new: ['まだ解いていない', q => !Store.get(q.id)?.n],
+  miss: ['間違えた・自信なし', q => { const r = Store.get(q.id); return !!r?.n && (!r.last || !!r.u); }],
+};
+const pool = (scope = set.scope) => Q.filter(q => set.ch.includes(q.ch) && SCOPES[scope][1](q));
+function stat(ch) {
+  const qs = Q.filter(q => q.ch === ch); let done = 0, good = 0;
+  for (const q of qs) { const r = Store.get(q.id); if (r?.n) { done++; if (r.last) good++; } }
+  return { all: qs.length, done, good };
+}
+
+// Q・L・CH は選んでいる級の分。QA・LA は両方の級の全部
+function useGrade(g) { set.g = g; Q = QA.filter(q => q.grade === g); L = LA.filter(x => x.grade === g); CH = CHS[g]; if (!Q.some(q => set.ch.includes(q.ch))) set.ch = CH.map((_, j) => j + 1); saveSet(); }
+const chName = q => `${q.grade}級 ${CHS[q.grade][q.ch - 1]}`;
+const inLes = x => QA.filter(q => q.grade === x.grade && q.ch === x.ch && q.sec === x.sec);
+const lesOf = q => LA.find(x => x.grade === q.grade && x.ch === q.ch && x.sec === q.sec);
+const rich = t => t.split('**').map((x, i) => i % 2 ? h('b', {}, x) : x);   // **太字** だけを使う
+const go = (v, x = null) => { view = v; les = x; if (x && x.grade !== set.g) useGrade(x.grade); render(true); };
+// 画面の色は、今見ている問題や節の級に合わせる
+function paint() {
+  const g = view === 'exam' ? exam.g || 3 : view === 'quiz' && quiz.items[quiz.i] ? byId[quiz.items[quiz.i].id].grade : view === 'lesson' ? les.grade : view === 'eres' ? Store.get(res)?.g || set.g : set.g;
+  document.documentElement.dataset.g = g;
+}
+function nav() {
+  paint();
+  if (view === 'exam') { $('#grade').replaceChildren(h('b', {}, `${exam.g || 3}級`)); return $('#nav').replaceChildren(); }
+  $('#grade').replaceChildren(...[3, 2].map(g => h('button', { id: 'gr' + g, type: 'button', 'aria-pressed': String(set.g === g), onclick: () => {
+    if (set.g === g) return; useGrade(g); go(view === 'lesson' || view === 'text' ? 'text' : view === 'eres' || view === 'stat' ? 'stat' : 'home'); } }, g + '級')));
+  const text = view === 'text' || view === 'lesson', st = view === 'stat' || view === 'eres', on = quiz && quiz.i < quiz.items.length;
+  $('#nav').replaceChildren(
+    h('button', { id: 'nv-q', type: 'button', 'aria-current': text || st ? 'false' : 'page', onclick: () => go(on ? 'quiz' : 'home') }, Icon('bagel'), 'クイズ'),
+    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('epi'), 'テキスト'),
+    h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('pretzel'), '模試・分析'));
+}
+function textView() {
+  const read = L.filter(x => Store.get(x.id)?.r).length, first = L.find(x => !Store.get(x.id)?.r);
+  return [
+    h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, 'テキストで学ぶ'),
+      h('p', { className: 'lead' }, `公式テキスト${set.g}級の目次に合わせた${L.length}節です。${read}節を読み終えました。`),
+      first ? h('button', { id: 'cont', type: 'button', className: 'cta', onclick: () => go('lesson', first) }, `${read ? '続き' : '最初'}から読む: ${first.t}`) : null)),
+    h('div', { className: 'in toc' }, CH.map((name, i) => h('section', {}, h('h2', {}, Icon('croissant'), `${i + 1}章 ${name}`),
+      !L.some(x => x.ch === i + 1) ? h('p', { className: 'note' }, '準備中です。公式テキストで数値や年代を確認してから追加します。') : h('ul', {}, L.filter(x => x.ch === i + 1).map(x => {
+        const qs = inLes(x), ok = qs.filter(q => Store.get(q.id)?.last).length, r = Store.get(x.id)?.r;
+        return h('li', {}, h('button', { id: x.id, type: 'button', onclick: () => go('lesson', x) },
+          h('span', { className: r ? 'dot on' : 'dot', 'aria-label': r ? '読了' : '未読', role: 'img' }, r ? '✓' : ''), h('span', {}, x.t), h('small', {}, `正解 ${ok}/${qs.length}問`)));
+      }))))),
+  ];
+}
+function lessonView() {
+  const x = les, i = L.indexOf(x), qs = inLes(x), r = Store.get(x.id)?.r, back = quiz && quiz.i < quiz.items.length;
+  const done = () => { if (!Store.get(x.id)?.r) Store.add(x.id, 'r', 1); };
+  const fig = Fig.lesson(x);
+  return h('article', { className: 'in narrow les' },
+    h('div', { className: 'qhead' }, h('span', {}, `${x.ch}章 ${CH[x.ch - 1]}`), h('button', { id: 'toc', type: 'button', onclick: () => back ? go('quiz') : go('text') }, back ? 'クイズに戻る' : '目次に戻る')),
+    h('h1', {}, x.t), h('p', { className: 'src' }, `公式テキスト ${x.grade}級 改訂新版 ${x.p}ページ`),
+    h('section', { className: 'pts' }, h('h2', {}, Icon('loaf'), '要点'), h('ul', {}, x.pt.map(p => h('li', {}, p)))),
+    fig.figs, x.body.map(p => h('p', {}, rich(p))),
+    fig.table,
+    x.w.length ? [h('h2', {}, Icon('baguette'), '重要用語'), h('dl', {}, x.w.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))))] : null,
+    x.chk ? h('p', { className: 'chk' }, h('b', {}, '公式テキストで見ておくところ'), h('br'), x.chk) : null,
+    h('div', { className: 'two' },
+      back ? h('button', { id: 'lq', type: 'button', className: 'cta', onclick: () => go('quiz') }, 'クイズに戻る')
+        : h('button', { id: 'lq', type: 'button', className: 'cta', onclick: () => { done(); startQuiz(shuffle(qs).map(q => q.id), x.id); } }, `確認問題を解く(${qs.length}問)`),
+      h('button', { id: 'lr', type: 'button', className: 'ghost', 'aria-pressed': String(!!r), onclick: () => { Store.add(x.id, 'r', r ? 0 : 1); render(); } }, r ? '✓ 読み終えた' : '読み終えた印を付ける')),
+    h('div', { className: 'pn' }, i ? h('button', { id: 'lp', type: 'button', onclick: () => go('lesson', L[i - 1]) }, '← ' + L[i - 1].t) : h('span'),
+      i < L.length - 1 ? h('button', { id: 'ln', type: 'button', onclick: () => { done(); go('lesson', L[i + 1]); } }, L[i + 1].t + ' →') : null));
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const s = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const i in a) e.setAttribute(i, a[i]); e.append(...k); return e; };
+Fig.init(h, s);
+const SHAPE = 'M22 92Q15 92 15 85V46Q4 41 4 28Q4 7 32 7H68Q96 7 96 28Q96 41 85 46V85Q85 92 78 92Z';
+function slice(ch, rate) { // 正解した割合だけ、下から焼き色が付く
+  const y = 92 - 85 * rate;
+  return s('svg', { viewBox: '0 0 100 98', 'aria-hidden': 'true' },
+    s('clipPath', { id: 'c' + ch }, s('path', { d: SHAPE })),
+    s('path', { d: SHAPE, style: 'fill:var(--crumb)' }),
+    s('rect', { x: 0, y, width: 100, height: 98 - y, 'clip-path': `url(#c${ch})`, style: 'fill:var(--toast)' }),
+    s('path', { d: SHAPE, 'stroke-width': 7, style: 'fill:none;stroke:var(--crust)' }));
+}
+
+function reviewBox() {
+  const t = Review.today(QA.map(q => ({ id: q.id, ch: q.grade * 10 + q.ch })), Store.get, set.cap), ids = [...t.redo, ...t.due], soon = Object.keys(t.next).map(Number).sort((a, b) => a - b);
+  const week = Array.from({ length: 7 }, (_, i) => { const d = t.day + 1 + i; return [d, (t.next[d] || 0) + (i ? 0 : t.over)]; }); // 上限で回る分は明日に足す
+  const max = Math.max(1, ...week.map(x => x[1]));
+  const known = ids.length || t.done || t.over || soon.length;
+  const why = [t.redo.length ? `今日間違えた問題 ${t.redo.length}問` : '', t.due.length ? `復習日が来た問題 ${t.due.length}問` : ''].filter(Boolean).join('、');
+  return h('section', { className: 'rev', 'aria-labelledby': 'revh' }, h('div', { className: 'in' },
+    h('div', { className: 'revtop' },
+      h('div', {}, h('h2', { id: 'revh' }, Icon('baguette'), ids.length ? `今日の復習 ${ids.length}問` : t.over ? '今日の上限まで復習しました' : t.done ? '今日の復習は終わりました' : '今日の復習はありません'),
+        h('p', {}, ids.length ? why + 'です。' + (new Set(ids.map(i => byId[i].grade)).size > 1 ? '3級と2級の両方を含みます。' : '') : soon.length ? `次の復習は${Review.label(soon[0], t.day)}の${t.next[soon[0]]}問です。` : t.over ? '' : '間違えた問題と「自信がなかった」を付けた問題が、ここに出ます。',
+          t.over ? `ほかに${t.over}問が、上限を超えたため明日以降に回ります。` : '')),
+      ids.length ? h('button', { id: 'rev', type: 'button', className: 'cta', onclick: () => startQuiz([...shuffle(t.due), ...shuffle(t.redo)]) }, '復習を始める') : null),
+    known ? h('details', {}, h('summary', {}, '復習の予定と上限'),
+      h('div', { className: 'week' }, week.map(([d, n]) => h('div', {}, h('b', {}, String(n)), h('i', { style: `height:${48 * n / max}px` }), h('span', {}, d === t.day + 1 ? '明日' : Review.label(d, t.day).replace('月', '/').replace('日', ''))))),
+      h('p', { className: 'note' }, '間違えた問題は、その日のうちと翌日にもう一度出ます。その後は正解するたびに、3日、7日、14日、30日と間隔が延びます。試験日を過ぎる分は、試験前の1週間に出します。'),
+      h('fieldset', {}, h('legend', {}, '1日に復習する数の上限'), h('div', { className: 'seg' }, CAPS.map(c =>
+        h('button', { id: 'cap-' + c, type: 'button', 'aria-pressed': String(set.cap === c), onclick: () => { set.cap = c; saveSet(); render(); } }, c ? c + '問' : 'なし')))),
+      h('p', { className: 'note' }, '上限を超える日は、正答率の低い章から出します。今日間違えた問題は上限に数えません。')) : null));
+}
+function home() {
+  const days = Review.EXAM - Review.day(Date.now()), st = CH.map((_, i) => stat(i + 1));
+  const done = st.reduce((a, x) => a + x.done, 0), good = st.reduce((a, x) => a + x.good, 0);
+  const allOn = set.ch.length === CH.length;
+  const pick = f => () => { f(); saveSet(); render(); };
+  const n = pool().length, take = set.n ? Math.min(set.n, n) : n;
+  const flagged = Q.filter(q => Store.get(q.id)?.f);
+  const btn = (id, on, label, f, dis) => h('button', { id, type: 'button', 'aria-pressed': String(on), disabled: !!dis, onclick: pick(f) }, label);
+  return [
+    reviewBox(),
+    h('section', { className: 'top' }, h('div', { className: 'in' },
+      h('h1', {}, 'どの章を解きますか'),
+      h('p', { className: 'lead' }, `正解した分だけ、パンに焼き色が付きます。${days > 0 ? `第34回試験(3月7日)まで、あと${days}日です。` : ''}`),
+      h('div', { className: 'loaf' },
+        CH.map((name, i) => h('button', { id: 'ch' + (i + 1), type: 'button', className: 'slice', 'aria-pressed': String(!!st[i].all && set.ch.includes(i + 1)), disabled: !st[i].all,
+          onclick: pick(() => { const c = i + 1; set.ch = allOn ? [c] : set.ch.includes(c) ? set.ch.filter(x => x !== c) : [...set.ch, c].sort(); if (!set.ch.length) set.ch = CH.map((_, j) => j + 1); }) },
+          slice(i + 1, st[i].good / (st[i].all || 1)), h('span', {}, name, h('small', {}, st[i].all ? `${st[i].good} / ${st[i].all}問` : '準備中')))),
+        h('button', { id: 'chall', type: 'button', className: 'slice', 'aria-pressed': String(allOn), onclick: pick(() => { set.ch = CH.map((_, j) => j + 1); }) },
+          slice(0, good / Q.length), h('span', {}, 'すべての章', h('small', {}, `${good} / ${Q.length}問`)))))),
+    h('section', { className: 'in set' },
+      h('fieldset', {}, h('legend', {}, '出題する問題'), h('div', { className: 'seg' },
+        Object.entries(SCOPES).map(([k, [label]]) => btn('sc-' + k, set.scope === k, `${label} ${pool(k).length}`, () => { set.scope = k; })))),
+      h('fieldset', {}, h('legend', {}, '問題数'), h('div', { className: 'seg' },
+        COUNTS.map(c => btn('n-' + c, set.n === c, c ? c + '問' : '全部', () => { set.n = c; })))),
+      h('div', { className: 'go' }, h('button', { id: 'go', type: 'button', className: 'cta', disabled: !n, onclick: () => startQuiz(shuffle(pool()).slice(0, take).map(q => q.id)) },
+        n ? `${take}問を始める` : 'この条件の問題はありません'))),
+    h('section', { className: 'in rec' }, h('h2', {}, '章ごとの記録'),
+      done ? CH.map((name, i) => h('div', { className: 'row' }, h('span', {}, Icon('croissant'), name),
+        h('div', { className: 'bar' }, h('i', { style: `width:${st[i].done ? 100 * st[i].good / st[i].done : 0}%` })),
+        h('span', {}, st[i].done ? `正答 ${Math.round(100 * st[i].good / st[i].done)}%(${st[i].done}問)` : '未回答')))
+        : h('p', { className: 'note' }, 'クイズを解くと、ここに章ごとの正答率が出ます。'),
+      done ? h('p', { className: 'note' }, '正答率は、解いた問題の最新の結果で計算しています。') : null,
+      flagged.length ? h('details', {}, h('summary', {}, `「要確認」を付けた問題 ${flagged.length}`), h('ul', { className: 'miss' }, flagged.map(q => missItem(q)))) : null,
+      h('details', {}, h('summary', {}, 'このアプリの問題について'),
+        h('p', {}, `問題はすべて独自に作ったもので、公式の問題ではありません。${Q.every(q => q.ok) ? (n => n === Q.length ? `${set.g}級の${n}問は、すべて公式テキストの内容を確認して作りました。解説に、確認したページを示しています。` : `${set.g}級の${Q.length}問のうち${n}問は公式テキスト、${Q.length - n}問は公的機関や製パン団体などの資料で確認して作りました。どちらかは、解説の資料名で分かります。`)(Q.filter(q => q.src.startsWith('公式テキスト')).length) : `${set.g}級の${Q.length}問のうち${Q.filter(q => q.ok).length}問は、解説に示した資料をもとにしています。残りの${Q.filter(q => !q.ok).length}問は一般的な知識によるもので、「公式テキストで確認」と表示します。`}`),
+        h('p', {}, '個人が作った非公式のアプリです。検定の主催者や、公式テキストの出版社とは関係ありません。学習には、公式テキストもあわせてお使いください。'),
+        h('p', {}, '公式テキストと違う内容を見つけたら、テキストを正解として、「要確認」を付けてください。')),
+      moveBox()),
+  ];
+}
+// 記録の引っ越し。書きかけの文字は再描画でも残す
+let mv = { out: '', inp: '', msg: '', open: false };
+function moveBox() {
+  const say = m => { mv.msg = m; render(); };
+  return h('details', { id: 'mvd', open: mv.open, ontoggle: e => { if (e.target.isConnected) mv.open = e.target.open; } }, h('summary', {}, '学習記録の保存先と引っ越し'),
+    h('p', {}, Store.local() ? '今の記録は、この端末のこのブラウザだけに残っています。ブラウザのデータを消すと、記録も消えます。ときどき、下の方法で控えを取ってください。' : '記録は、あなたのアカウントに保存しています。同じアカウントなら、スマホでもPCでも続きから使えます。ほかの人からは見えません。'),
+    h('p', {}, 'ほかの端末へ移すときは、記録をコピーしてメモやメールで送り、移す先のこの欄に貼り付けます。'),
+    h('div', { className: 'two' }, h('button', { id: 'mvo', type: 'button', className: 'ghost', onclick: () => { mv.out = Store.dump(); say('下の文字をコピーしてください。'); } }, '記録を書き出す'),
+      mv.out ? h('button', { id: 'mvc', type: 'button', className: 'ghost', onclick: () => navigator.clipboard.writeText(mv.out).then(() => say('コピーしました。'), () => { $('#mvt').select(); say('自動でコピーできませんでした。文字を選んでコピーしてください。'); }) }, 'コピーする') : null),
+    mv.out ? h('textarea', { id: 'mvt', readOnly: true, rows: 3, value: mv.out, 'aria-label': '書き出した記録', onfocus: e => e.target.select() }) : null,
+    h('label', { htmlFor: 'mvi' }, 'ほかの端末の記録を貼り付ける'),
+    h('textarea', { id: 'mvi', rows: 3, value: mv.inp, autocomplete: 'off', oninput: e => { mv.inp = e.target.value; } }),
+    h('button', { id: 'mvl', type: 'button', className: 'ghost', onclick: () => { const n = Store.load(mv.inp.trim()); if (n > 0) mv.inp = ''; say(n < 0 ? '読み込めませんでした。書き出した文字を、最初から最後まで貼り付けてください。' : n ? `${n}件の記録を読み込みました。` : 'この端末の記録のほうが新しいため、変更はありません。'); } }, '貼り付けた記録を読み込む'),
+    h('p', { role: 'status', className: 'note' }, mv.msg));
+}
+const missItem = (q, a = null) => h('li', {}, h('p', { className: 'src' }, `${q.id} ${chName(q)}`), h('p', {}, h('b', {}, q.q)), h('p', {}, '正解: ' + q.o[0]), h('p', { className: 'note' }, q.ex), (f => f.length ? h('details', { className: 'figd' }, h('summary', {}, '図で確認'), f) : null)(Fig.explain(q, lesOf(q), a)));
+
+function startQuiz(ids, from) {
+  quiz = { items: ids.map(id => ({ id, ord: shuffle([0, 1, 2, 3]), a: null })), i: 0, from };
+  view = 'quiz'; saveQuiz(); render(true);
+}
+function answer(k) {
+  const it = quiz.items[quiz.i]; if (it.a !== null) return;
+  it.a = it.ord[k]; Store.add(it.id, 'a', it.a === 0 ? 1 : 0); saveQuiz(); render();
+  const e = $('.exp'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+}
+function next() { quiz.i++; if (quiz.i >= quiz.items.length) view = 'result'; saveQuiz(); render(true); }
+function quit() { const x = LA.find(x => x.id === quiz?.from); quiz = null; saveQuiz(); x ? go('lesson', x) : go('home'); }
+
+function quizView() {
+  const it = quiz.items[quiz.i], q = byId[it.id], open = it.a !== null, r = Store.get(q.id), pl = open && Review.plan(r, q.id), total = quiz.items.length;
+  const mark = (id, k, on, label) => h('button', { id, type: 'button', 'aria-pressed': String(!!on), onclick: () => { Store.add(q.id, k, on ? 0 : 1); render(); } }, label);
+  return h('div', { className: 'in narrow' },
+    h('div', { className: 'qhead' }, h('span', {}, `${quiz.i + 1} / ${total}問　${chName(q)}`), h('button', { id: 'quit', type: 'button', onclick: quit }, 'やめる')),
+    h('div', { className: 'prog' }, h('i', { style: `width:${100 * (quiz.i + (open ? 1 : 0)) / total}%` })),
+    h('h1', { className: 'q' }, q.q),
+    h('ol', { className: 'opts' }, it.ord.map((o, k) => {
+      const cls = !open ? '' : o === 0 ? 'ok' : o === it.a ? 'ng' : '';
+      return h('li', {}, h('button', { id: 'o' + k, type: 'button', className: cls, disabled: open, onclick: () => answer(k) },
+        h('span', { className: 'no' }, String(k + 1)), h('span', {}, q.o[o]), h('em', {}, cls === 'ok' ? '正解' : cls === 'ng' ? 'あなたの回答' : '')));
+    })),
+    open ? h('section', { className: 'exp', tabIndex: -1 },
+      h('h2', { className: it.a === 0 ? 'y' : 'n' }, it.a === 0 ? '正解です' : `不正解です。正解は「${q.o[0]}」`),
+      h('p', {}, q.ex), Fig.explain(q, lesOf(q), it.a), h('h3', {}, 'ほかの選択肢'), h('p', {}, q.ot),
+      h('p', { className: 'src' }, q.ok ? ['資料: ', q.url ? h('a', { href: q.url, target: '_blank', rel: 'noopener' }, q.src) : q.src] : '一般的な知識による問題です。公式テキストで確認してください。', `　問題番号 ${q.id}`),
+      h('div', { className: 'marks' }, it.a === 0 ? mark('mu', 'u', r?.u, '自信がなかった') : null, mark('mf', 'f', r?.f, '要確認')),
+      lesOf(q) ? h('p', {}, h('button', { id: 'toles', type: 'button', className: 'link', onclick: () => go('lesson', lesOf(q)) }, `テキストで確認: ${lesOf(q).t}`)) : null,
+      pl ? h('p', { className: 'when' }, '次の復習: ', h('b', {}, Review.label(pl.due, Review.day(Date.now())))) : null,
+      h('button', { id: 'next', type: 'button', className: 'cta', onclick: next }, quiz.i + 1 < total ? '次の問題へ' : '結果を見る')) : null);
+}
+function resultView() {
+  const good = quiz.items.filter(x => x.a === 0).length, n = quiz.items.length, miss = quiz.items.filter(x => x.a !== 0);
+  return [
+    h('section', { className: 'score' }, h('div', { className: 'in' }, h('h1', {}, h('b', {}, String(good)), ` / ${n}問 正解`),
+      h('p', { style: 'margin:8px 0 0' }, `正答率 ${Math.round(100 * good / n)}%。本番の合格基準は70%です。`))),
+    h('div', { className: 'in narrow' },
+      h('div', { className: 'two' },
+        miss.length ? h('button', { id: 'again', type: 'button', className: 'cta', onclick: () => startQuiz(shuffle(miss.map(x => x.id)), quiz.from) }, `間違えた${miss.length}問を解き直す`) : null,
+        h('button', { id: 'back', type: 'button', className: miss.length ? 'ghost' : 'cta', onclick: quit }, quiz.from ? 'テキストに戻る' : '章の選択に戻る')),
+      miss.length ? [h('h2', {}, '間違えた問題'), h('ul', { className: 'miss' }, miss.map(x => missItem(byId[x.id], x.a)))] : h('p', {}, '全問正解です。')),
+  ];
+}
+// ── 模擬試験と分析 ──
+const saveExam = () => { try { exam ? localStorage.setItem('pancier-exam', JSON.stringify(exam)) : localStorage.removeItem('pancier-exam'); } catch {} };
+const dist = () => ({ ...Stats.DIST[set.g], ...Store.get('C-' + set.g)?.dist });
+// 模擬試験の範囲。2級には3級の範囲を「8章」として混ぜる
+const exPool = (g = set.g) => QA.filter(q => q.grade === g || g === 2).map(q => ({ id: q.id, ch: q.grade === g ? q.ch : 8 }));
+const exCh = c => c === 8 ? '3級の範囲' : CH[c - 1], exNo = c => c === 8 ? '3級の範囲' : `${c}章 ${CH[c - 1]}`;
+const chCount = c => exPool().filter(q => q.ch === c).length;
+const mine = r => (r.g || 3) === set.g, byT = (a, b) => a.t - b.t;
+const exams = () => Store.list('E-').filter(mine).sort(byT), pasts = () => Store.list('P-').filter(mine).sort(byT);
+const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const pct = x => Math.round(100 * x);
+const left = () => Math.max(0, Math.ceil((exam.end - Date.now()) / 1000));
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+function startExam() {
+  const now = Date.now();
+  exam = { id: 'E-' + now, g: set.g, start: now, end: now + Stats.EXAM.min * 6e4, i: 0, items: Stats.pick(exPool(), Store.get, dist()).map(id => ({ id, ord: shuffle([0, 1, 2, 3]), a: null, m: 0 })) };
+  ask = ''; view = 'exam'; saveExam(); render(true);
+}
+function finishExam() {
+  const g = exam.g || 3, r = { ...Stats.grade(exam, Object.fromEntries(exPool(g).map(q => [q.id, q])), Date.now()), g };
+  if (set.g !== g) useGrade(g);
+  Store.add(exam.id, 'e', r, exam.id);
+  for (const it of exam.items) if (it.a !== null) Store.add(it.id, 'a', it.a === 0 ? 1 : 0, exam.id + it.id);  // 復習にも反映する
+  res = exam.id; exam = null; ask = ''; saveExam(); go('eres');
+}
+setInterval(() => {
+  if (!exam) return;
+  if (!left()) return finishExam();
+  const e = $('#clock'); if (e) { e.textContent = clock(left()); e.className = left() <= 300 ? 'late' : ''; }
+}, 1000);
+function move(i) { exam.i = i; ask = ''; saveExam(); render(true); }
+function examView() {
+  const it = exam.items[exam.i], q = byId[it.id], n = exam.items.length, done = exam.items.filter(x => x.a !== null).length, marked = exam.items.filter(x => x.m).length;
+  const act = f => () => { f(); saveExam(); render(); };
+  return [
+    h('div', { className: 'exbar' }, h('div', { className: 'in narrow' }, h('span', {}, '残り ', h('b', { id: 'clock', className: left() <= 300 ? 'late' : '' }, clock(left()))),
+      h('span', {}, `回答 ${done} / ${n}`), h('button', { id: 'exend', type: 'button', onclick: () => { ask = 'end'; render(true); } }, '提出する'))),
+    h('div', { className: 'in narrow' },
+      ask ? h('section', { className: 'pts', role: 'alertdialog', 'aria-labelledby': 'askh' },
+        h('h2', { id: 'askh' }, ask === 'end' ? '提出して採点しますか' : '試験をやめますか'),
+        h('p', {}, ask === 'end' ? (done < n ? `まだ${n - done}問が未回答です。未回答は不正解になります。` : 'すべて回答済みです。') + (marked ? `見直しの印が${marked}問に付いています。` : '') : 'ここまでの回答は消えます。学習記録にも残りません。'),
+        h('div', { className: 'two' },
+          ask === 'end' ? h('button', { id: 'yes', type: 'button', className: 'cta', onclick: finishExam }, '提出して採点する')
+            : h('button', { id: 'yes', type: 'button', className: 'cta', onclick: () => { exam = null; ask = ''; saveExam(); go('stat'); } }, 'やめて記録を消す'),
+          h('button', { id: 'no', type: 'button', className: 'ghost', onclick: () => { ask = ''; render(true); } }, '試験に戻る')),
+        ask === 'end' ? h('button', { id: 'giveup', type: 'button', className: 'link', onclick: () => { ask = 'quit'; render(true); } }, '採点せずに試験をやめる') : null) : null,
+      h('h1', { className: 'q' }, h('small', {}, `問${exam.i + 1}`), q.q),
+      h('ol', { className: 'opts' }, it.ord.map((o, k) => h('li', {}, h('button', { id: 'e' + k, type: 'button', className: it.a === o ? 'sel' : '', 'aria-pressed': String(it.a === o), onclick: act(() => { it.a = it.a === o ? null : o; }) },
+        h('span', { className: 'no' }, String(k + 1)), h('span', {}, q.o[o]), h('em', {}, it.a === o ? '選択中' : ''))))),
+      h('div', { className: 'marks' }, h('button', { id: 'exm', type: 'button', 'aria-pressed': String(!!it.m), onclick: act(() => { it.m = it.m ? 0 : 1; }) }, 'あとで見直す')),
+      h('div', { className: 'two' },
+        h('button', { id: 'exn', type: 'button', className: 'cta', onclick: () => exam.i < n - 1 ? move(exam.i + 1) : (ask = 'end', render(true)) }, exam.i < n - 1 ? '次の問題' : '提出に進む'),
+        h('button', { id: 'exp', type: 'button', className: 'ghost', disabled: !exam.i, onclick: () => move(exam.i - 1) }, '前の問題')),
+      h('details', {}, h('summary', {}, '問題の一覧'), h('p', { className: 'note' }, '色つきは回答済み、★は「あとで見直す」です。'),
+        h('div', { className: 'grid' }, exam.items.map((x, i) => h('button', { id: 'g' + i, type: 'button', className: x.a !== null ? 'on' : '', 'aria-current': i === exam.i ? 'true' : 'false',
+          'aria-label': `問${i + 1} ${x.a !== null ? '回答済み' : '未回答'}${x.m ? ' 見直し' : ''}`, onclick: () => move(i) }, `${x.m ? '★' : ''}${i + 1}`))))),
+  ];
+}
+const chRows = (rows) => rows.map(([c, ok, n]) => h('div', { className: 'row' }, h('span', {}, Icon('croissant'), exCh(c)), h('div', { className: 'bar' }, h('i', { style: `width:${n ? 100 * ok / n : 0}%` })), h('span', {}, `${ok} / ${n}問`)));
+function examResult() {
+  const r = Store.get(res), miss = r.x.filter(e => byId[e.i]), ng = miss.filter(e => e.a !== null), pass = r.ok >= Stats.EXAM.pass * r.n / 100;
+  return [
+    h('section', { className: 'score' }, h('div', { className: 'in' }, h('h1', {}, h('b', {}, String(r.ok)), ` / ${r.n}点`),
+      h('p', { style: 'margin:8px 0 0' }, `${pass ? '合格基準の70点を超えました' : `合格基準の70点まで、あと${Math.ceil(Stats.EXAM.pass * r.n / 100) - r.ok}点です`}。${md(r.t)}実施、所要時間${Math.ceil(r.ms / 6e4)}分。`.replace('超えました', r.ok === 70 ? '満たしました' : '超えました')))),
+    h('div', { className: 'in narrow' },
+      h('div', { className: 'two' }, miss.length ? h('button', { id: 'exre', type: 'button', className: 'cta', onclick: () => startQuiz(shuffle(miss.map(e => e.i))) }, `間違えた${miss.length}問を解き直す`) : null,
+        h('button', { id: 'exst', type: 'button', className: 'ghost', onclick: () => go('stat') }, '分析を見る')),
+      h('h2', {}, '章ごとの得点'), chRows(Object.entries(r.ch).map(([c, [ok, n]]) => [+c, ok, n])),
+      h('p', { className: 'note' }, `間違えた${ng.length}問は「今日の復習」に入りました。${miss.length > ng.length ? `未回答の${miss.length - ng.length}問は、復習には入りません。` : ''}`),
+      miss.length ? [h('h2', { style: 'margin-top:26px' }, '間違えた問題'), h('ul', { className: 'miss' }, miss.map(e => { const q = byId[e.i], li = missItem(q, e.a);
+        li.children[2].after(h('p', {}, 'あなたの回答: ' + (e.a === null ? '未回答' : q.o[e.a])));
+        if (lesOf(q)) li.append(h('button', { type: 'button', className: 'link', onclick: () => go('lesson', lesOf(q)) }, `テキストで確認: ${lesOf(q).t}`)); return li; }))] : null),
+  ];
+}
+function statView() {
+  const D = dist(), sum = Object.values(D).reduce((a, b) => a + b, 0), e = Stats.estimate(exPool(), Store.get, pasts(), D), ex = exams(), ps = pasts();
+  const weak = [...e.ch].filter(c => c.n && chCount(c.ch)).sort((a, b) => b.loss - a.loss);
+  const cs = Object.keys(D).map(Number), lack = cs.filter(c => D[c] > chCount(c));
+  const secs = c => (c === 8 ? LA.filter(x => x.grade === 3) : L.filter(x => x.ch === c)).map(x => { const a = inLes(x).map(q => Store.get(q.id)).filter(r => r?.n); return { x, n: a.length, bad: a.filter(r => !r.last || !r.first).length }; })
+    .filter(s => s.bad).sort((a, b) => b.bad / b.n - a.bad / a.n || b.bad - a.bad).slice(0, 2);
+  const setD = (c, v) => { Store.add('C-' + set.g, 'e', { k: 'conf', dist: { ...dist(), [c]: v } }); render(); };
+  const hist = [...ex.map(r => ({ t: r.t, s: r.ok / r.n, l: `${r.ok}点`, id: r.id })), ...ps.map(r => { const a = Object.values(r.ch).reduce((x, [o, n]) => [x[0] + o, x[1] + n], [0, 0]); return { t: r.t, s: a[0] / a[1], l: `${a[0]} / ${a[1]}`, past: r.id }; })].sort((a, b) => a.t - b.t);
+  const running = exam && left();
+  return [
+    h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, `${set.g}級の模擬試験`),
+      h('p', { className: 'lead' }, '本番と同じ100問・70分です。試験中は解説が出ません。途中で閉じても時間は進み、時間切れで自動採点します。'),
+      h('button', { id: 'exgo', type: 'button', className: 'cta', disabled: !running && (sum !== 100 || lack.length > 0), onclick: () => running ? go('exam') : startExam() }, running ? '試験の続きに戻る' : lack.length ? '問題を準備中です' : sum === 100 ? '模擬試験を始める' : '出題数の合計を100問にしてください'),
+      lack.length && !running ? h('p', { className: 'lead', style: 'margin:12px 0 0' }, `${lack.map(exNo).join('、')}の問題がまだ足りません。追加すると受けられます。`) : null)),
+    h('div', { className: 'in stat' },
+      h('section', {}, h('h2', {}, '合格率の目安'),
+        e.enough && !lack.length ? [h('p', { className: 'big' }, h('b', {}, `約${pct(e.p)}%`)), h('p', {}, `${e.hi - e.lo >= 0.05 ? `${pct(e.lo)}〜${pct(e.hi)}%の幅があります。` : ''}予想される得点は${Math.round(e.mu)}点前後で、合格基準は70点です。`)]
+          : [h('p', { className: 'big' }, h('b', {}, 'データ不足')), h('p', {}, lack.length ? 'すべての章の問題がそろうと表示します。' : [e.need ? `あと${e.need}問` : '', e.few.length ? `${e.few.map(c => c === 8 ? '3級の範囲' : c + '章').join('・')}は5問以上` : ''].filter(Boolean).join('、') + '解くと表示します。模擬試験を1回受けると、まとめて集まります。')],
+        h('p', { className: 'note' }, `このアプリの問題をもとにした目安です。初めて解いたときの正誤と、最近の結果を重く見ています。${e.official ? `公式の${e.official}問の得点で補正しました。` : '公式の過去問などの得点を入れると、幅が狭まります。'}`)),
+      h('section', {}, h('h2', {}, '得点の推移'),
+        hist.length ? h('div', { className: 'hist' }, hist.map(r => h(r.id ? 'button' : 'div', r.id ? { type: 'button', id: r.id, className: 'row', onclick: () => { res = r.id; go('eres'); } } : { className: 'row' },
+          h('span', {}, `${md(r.t)} ${r.id ? '模擬試験' : '公式'}`), h('div', { className: 'bar pass' }, h('i', { style: `width:${100 * r.s}%` })), h('span', {}, r.l)))) : h('p', { className: 'note' }, '模擬試験を受けると、ここに得点が並びます。'),
+        hist.length ? h('p', { className: 'note' }, `縦の線が合格基準の70%です。${ex.length ? '模擬試験は、押すと結果を見直せます。' : ''}`) : null),
+      h('section', { className: 'wide' }, h('h2', {}, '復習する章'),
+        e.total ? [h('p', { className: 'note' }, '100問のうち、失点しそうな数の多い順です。正答率が低く、出題数の多い章ほど上に来ます。'),
+          h('ol', { className: 'weak' }, weak.map(c => h('li', {}, h('div', { className: 'row' }, h('span', {}, Icon('croissant'), exNo(c.ch)), h('div', { className: 'bar' }, h('i', { style: `width:${100 * c.p}%` })),
+            h('span', {}, c.seen < 5 ? '回答が少ない' : `失点 約${Math.round(c.loss)} / ${c.n}問`)),
+            secs(c.ch).map(s => h('button', { type: 'button', className: 'link', onclick: () => go('lesson', s.x) }, `${s.x.t}(${s.n}問中${s.bad}問で間違い)`)))))]
+          : h('p', { className: 'note' }, 'クイズを解くと、苦手な章と読み直す節が出ます。')),
+      h('section', { className: 'wide' },
+        h('details', {}, h('summary', {}, '公式の過去問・模擬問題の得点を入れる'),
+          h('p', { className: 'note' }, '章ごとの得点が分からないときは、「合計だけ」の行に入れてください。'),
+          h('form', { id: 'ppf', onsubmit: ev => { ev.preventDefault(); const ch = {}; let bad = '';
+            for (const c of [...cs, 0]) { const a = pp[c + 'a'] || '', n = pp[c + 'n'] || ''; if (!a && !n) continue; if (!/^\d+$/.test(a) || !/^\d+$/.test(n) || !+n || +a > +n || +n > 300) bad = c ? exNo(c) : '合計だけ'; else ch[c] = [+a, +n]; }
+            const err = bad ? `${bad}の行を確認してください。正解数は問題数以下の数字で入れます。` : !Object.keys(ch).length ? '得点を入れてください。' : ch[0] && Object.keys(ch).length > 1 ? '章ごとの行と「合計だけ」は、どちらか一方に入れてください。' : '';
+            if (err) { $('#pperr').textContent = err; return; }
+            Store.add('P-' + Date.now(), 'e', { k: 'past', g: set.g, t: Date.now(), ch }); pp = {}; render(); } },
+            [...cs, 0].map(c => h('div', { className: 'ppr' }, h('span', {}, c ? exNo(c) : '合計だけ'),
+              ['a', 'n'].map(k => h('label', {}, h('input', { id: 'pp' + c + k, inputMode: 'numeric', autocomplete: 'off', value: pp[c + k] || '', 'aria-label': `${c ? exNo(c) : '合計'}の${k === 'a' ? '正解数' : '問題数'}`, oninput: ev => { pp[c + k] = ev.target.value.normalize('NFKC').trim(); } }), k === 'a' ? '問正解 /' : '問')))),
+            h('p', { id: 'pperr', role: 'alert' }), h('button', { id: 'ppok', type: 'submit', className: 'cta' }, '得点を保存する')),
+          ps.length ? h('ul', { className: 'miss' }, ps.map(r => { const a = Object.values(r.ch).reduce((x, [o, n]) => [x[0] + o, x[1] + n], [0, 0]);
+            return h('li', {}, `${md(r.t)} ${a[0]} / ${a[1]}問 `, h('button', { id: 'del' + r.id, type: 'button', className: 'link', onclick: () => { Store.add(r.id, 'e', { del: 1 }); render(); } }, 'この得点を消す')); })) : null),
+        h('details', {}, h('summary', {}, `章ごとの出題数を変える(合計 ${sum}問)`),
+          h('p', { className: 'note' }, `公式の出題数は公表されていないため、公式テキストのページ数に合わせた仮の配分です。${set.g === 2 ? '3級の範囲の10問も仮の数です。' : ''}過去問で確かめた数に変えられます。`),
+          cs.map(c => { const v = D[c]; return h('div', { className: 'ppr' }, h('span', {}, exNo(c)), h('div', { className: 'step' },
+            h('button', { id: 'dm' + c, type: 'button', 'aria-label': `${exNo(c)}を減らす`, disabled: v <= 0, onclick: () => setD(c, v - 1) }, '−'), h('b', {}, `${v}問`),
+            h('button', { id: 'dp' + c, type: 'button', 'aria-label': `${exNo(c)}を増やす`, disabled: chCount(c) > 0 && v >= chCount(c), onclick: () => setD(c, v + 1) }, '＋'))); }),
+          sum !== 100 ? h('p', { className: 'late' }, `合計を100問にすると、模擬試験を始められます(今は${sum}問)。`) : null,
+          h('button', { id: 'dreset', type: 'button', className: 'link', onclick: () => { Store.add('C-' + set.g, 'e', { k: 'conf', dist: { ...Stats.DIST[set.g] } }); render(); } }, '初めの配分に戻す')))),
+  ];
+}
+function render(top) {
+  if (view === 'eres' && !Store.get(res)?.x) view = 'stat';
+  if (view === 'exam' && !exam) view = 'stat';
+  const id = document.activeElement?.id, open = [...app.querySelectorAll('details')].map(d => d.open);
+  app.replaceChildren(...[view === 'exam' ? examView() : view === 'eres' ? examResult() : view === 'stat' ? statView() : view === 'text' ? textView() : view === 'lesson' ? lessonView() : view === 'quiz' ? quizView() : view === 'result' ? resultView() : home()].flat());
+  nav();
+  if (top) { scrollTo(0, 0); app.focus({ preventScroll: true }); return; }
+  app.querySelectorAll('details').forEach((d, i) => { if (open.length === app.querySelectorAll('details').length) d.open = open[i]; });
+  if (id && id !== 'app') document.getElementById(id)?.focus({ preventScroll: true });
+}
+addEventListener('keydown', e => {
+  if (view === 'exam' && !ask && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+    if (/^[1-4]$/.test(e.key)) $('#e' + (e.key - 1)).click();
+    if (e.key === 'ArrowRight' && exam.i < exam.items.length - 1) move(exam.i + 1);
+    if (e.key === 'ArrowLeft' && exam.i) move(exam.i - 1);
+    return;
+  }
+  if (view !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const it = quiz.items[quiz.i];
+  if (it.a === null && /^[1-4]$/.test(e.key)) answer(+e.key - 1);
+  else if (it.a !== null && e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'A') next();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'text', 'stat'].includes(view) && Q.length) render(); }); // 日付が変わっていれば復習を出し直す
+const valid = z => z && Array.isArray(z.items) && z.items.length && z.items.every(x => byId[x.id] && x.ord?.length === 4) && z.i <= z.items.length;
+async function boot(hot) {
+  try {
+    const [d, l] = await Promise.all(['questions.json', 'lessons.json'].map(async f => window.loadData ? loadData(f) : (await fetch(f)).json()));
+    LA = l; QA = d.questions; CHS = d.chapters; byId = Object.fromEntries(QA.map(q => [q.id, q])); useGrade(set.g === 2 ? 2 : 3);
+  } catch (e) { if (e?.gate) return e.gate(app, h); app.replaceChildren(h('p', { className: 'in load' }, '問題を読み込めませんでした。ページを開き直してください。')); return; }
+  let z = hot?.quiz; if (!z) try { z = JSON.parse(localStorage.getItem('pancier-quiz')); } catch {}
+  if (valid(z)) { quiz = z; view = z.i < z.items.length ? 'quiz' : 'result'; }
+  let x = hot?.exam; if (!x) try { x = JSON.parse(localStorage.getItem('pancier-exam')); } catch {}
+  if (x?.end && valid(x)) { exam = x; view = 'exam'; if (!left()) finishExam(); }
+  pp = hot?.pp || {}; if (hot?.res && !exam) { res = hot.res; view = 'eres'; }
+  if (hot?.les && (les = LA.find(x => x.id === hot.les))) { useGrade(les.grade); view = 'lesson'; }
+  render();
+  Store.start(() => { if (['home', 'text', 'lesson', 'stat'].includes(view) && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) render(); }, t => { $('#sync').textContent = t; });
+}
+window.claude?.hot?.snapshot?.(() => ({ quiz, les: view === 'lesson' ? les.id : null, exam, pp, res: view === 'eres' ? res : null }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+}
