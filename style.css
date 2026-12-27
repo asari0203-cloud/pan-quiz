@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#21140a);--ink:light-dark(#2c1909,#fbeed8);--sub:light-dark(#6b4f36,#d3b995);
+:root{--rim:#f6dcae;color-scheme:light dark;--bg:light-dark(#fff,#21140a);--ink:light-dark(#2c1909,#fbeed8);--sub:light-dark(#6b4f36,#d3b995);
 --field:light-dark(#f9c93c,#6a4509);--sel:light-dark(#f9c93c,#6a4509);--crust:light-dark(#8f4e12,#d98f3c);--crumb:light-dark(#fff4d6,#3a2510);--toast:light-dark(#dd9434,#c97b22);
 --line:light-dark(#e6d5ba,#55391f);--jam:light-dark(#b0123f,#ff8fa8);--ok:light-dark(#1c6b3a,#7fd69b);--okbg:light-dark(#e2f4e6,#173522);--ngbg:light-dark(#fde5ea,#451522);--btn:light-dark(#2c1909,#fbeed8);--btnt:light-dark(#fff,#21140a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -110,3 +110,5 @@ footer{border-top:1px solid var(--line);color:var(--sub);font-size:14px;padding-
 :root[data-g="2"] #nav [aria-current=page]{--icf:#c27a3c}
 @media(max-width:640px){#nav .ic{width:23px;height:23px;margin-inline-end:4px}#nav button{padding-inline:4px;font-size:16px}}
 :root[data-g="2"] .slice[aria-pressed=false] svg{opacity:.62}
+#nav [aria-current=page] .ic{width:29px;height:29px;margin-block:-3px}
+@media(max-width:640px){#nav [aria-current=page] .ic{width:25px;height:25px;margin-block:0;margin-inline-end:3px}#nav button{letter-spacing:-.02em;flex:1 1 auto}}

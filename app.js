@@ -45,9 +45,9 @@ function nav() {
     if (set.g === g) return; useGrade(g); go(view === 'lesson' || view === 'text' ? 'text' : view === 'eres' || view === 'stat' ? 'stat' : 'home'); } }, g + '級')));
   const text = view === 'text' || view === 'lesson', st = view === 'stat' || view === 'eres', on = quiz && quiz.i < quiz.items.length;
   $('#nav').replaceChildren(
-    h('button', { id: 'nv-q', type: 'button', 'aria-current': text || st ? 'false' : 'page', onclick: () => go(on ? 'quiz' : 'home') }, Icon('bagel'), 'クイズ'),
-    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('melon'), 'テキスト'),
-    h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('curry'), '模試・分析'));
+    h('button', { id: 'nv-q', type: 'button', 'aria-current': text || st ? 'false' : 'page', onclick: () => go(on ? 'quiz' : 'home') }, Icon('bagel', '', !text && !st), 'クイズ'),
+    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('melon', '', text), 'テキスト'),
+    h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('curry', '', st), '模試・分析'));
 }
 function textView() {
   const read = L.filter(x => Store.get(x.id)?.r).length, first = L.find(x => !Store.get(x.id)?.r);

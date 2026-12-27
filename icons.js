@@ -9,5 +9,9 @@ const Icon = (() => {
     baguette: `<g transform="rotate(-38 16 16)"><rect ${F} ${L} x="1.5" y="11" width="29" height="10" rx="5"/><path ${N} ${W} d="M7 18.5l3-5M13 18.5l3-5M19 18.5l3-5"/></g>`,
     loaf: `<path ${F} ${L} d="M6 27V14.5C3 13.5 2.5 6 9.5 6C10.8 3.8 15 3.8 16 6C17 3.8 21.2 3.8 22.5 6C29.5 6 29 13.5 26 14.5V27Z"/><path ${N} ${W} d="M11 12v9M16 12v9M21 12v9"/>`,
   };
-  return (name, cls = '') => { const e = document.createElement('span'); e.className = 'ic ' + cls; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<svg viewBox="0 0 32 32">${D[name]}</svg>`; return e; };
+  // ひと口かじった形。外側の歯形で皮を、少し小さい歯形で中の生地を切り抜くと、断面が見える
+  const bite = g => `<g><circle cx="20.5" cy="5.500" r="${4.2 + g}"/><circle cx="24.800" cy="9.600" r="${4.6 + g}"/><circle cx="28.500" cy="14.500" r="${3.8 + g}"/><path d="M20 0H34V15L27 11Z"/></g>`.replace(/(\.\d)00/g, '$1');
+  const cut = (id, g) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><path fill="#fff" d="M0 0H32V32H0Z"/>${bite(g)}</mask>`;
+  const eaten = name => `${cut('bi-' + name, 0)}${cut('bo-' + name, 1.9)}<g mask="url(#bi-${name})" style="--icf:var(--rim);--ich:var(--rim)">${D[name]}</g><g mask="url(#bo-${name})">${D[name]}</g><g fill="var(--icf,var(--toast))"><circle cx="25" cy="4.800" r="1.300"/><circle cx="29.600" cy="8.200" r="1"/><circle cx="29.200" cy="2.800" r=".9"/></g>`.replace(/(\.\d)00/g, '$1');
+  return (name, cls = '', on = false) => { const e = document.createElement('span'); e.className = 'ic ' + cls; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<svg viewBox="0 0 32 32">${on ? eaten(name) : D[name]}</svg>`; return e; };
 })();
