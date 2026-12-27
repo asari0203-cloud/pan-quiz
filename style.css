@@ -12,7 +12,7 @@ p{margin:0 0 12px}main:focus{outline:0}
 header{background:var(--field)}header .in{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:12px}
 #sync{font-size:13px;text-align:end}
 .top{background:var(--field);padding-block:14px 34px}
-.top .lead{font-size:16px;margin:8px 0 22px;max-width:34em}
+.top .lead{font-size:16px;margin:8px 0 22px}.lead span{display:inline-block}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
 :focus-visible{outline:3px solid var(--jam);outline-offset:2px;border-radius:8px}
 .loaf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
@@ -82,7 +82,7 @@ dl{margin:0 0 18px}dl div{padding:8px 0;border-bottom:1px solid var(--line)}dt{f
 @media(max-width:640px){.stat{grid-template-columns:minmax(0,1fr)}.stat section:not(.wide) .row{grid-template-columns:7.8em minmax(0,1fr) 4.4em}.stat section:not(.wide) .row .bar{grid-column:auto;grid-row:auto}.ppr:has(label){grid-template-columns:auto auto 1fr}.ppr:has(label)>span{grid-column:1/-1}}
 #grade{display:flex;gap:4px;align-items:center}#grade button{min-height:36px;padding:2px 12px;border:2px solid var(--btn);border-radius:18px;font-weight:700;font-size:15px}#grade [aria-pressed=true]{background:var(--btn);color:var(--btnt)}
 .slice:disabled{cursor:default}.slice:disabled small{font-weight:700}
-@media(max-width:640px){#grade button{min-height:40px;padding-inline:10px}#sync{font-size:12px;max-width:8.5em}}
+@media(max-width:640px){#grade button{min-height:40px;padding-inline:10px}#sync{font-size:12px;max-width:10em}}
 .slice span{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:640px){#brand{font-size:14px}header .in{column-gap:8px}#grade{gap:3px}#grade button{padding-inline:9px}}
 .fg{margin:20px 0 26px}.fg figcaption h3{font:900 18px/1.4 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;margin:0}.fg figcaption p{font-size:15px;color:var(--sub);margin:2px 0 0}.fg figcaption{margin-bottom:10px}
@@ -112,3 +112,6 @@ footer{border-top:1px solid var(--line);color:var(--sub);font-size:14px;padding-
 :root[data-g="2"] .slice[aria-pressed=false] svg{opacity:.62}
 #nav [aria-current=page] .ic{width:29px;height:29px;margin-block:-3px}
 @media(max-width:640px){#nav [aria-current=page] .ic{width:25px;height:25px;margin-block:0;margin-inline-end:3px}#nav button{letter-spacing:-.02em;flex:1 1 auto}}
+/* 改行: 文節の切れ目で折り返し、最後の行に数文字だけ残さない */
+p,li,dt,dd,h1,h2,h3,td,th,summary,.opts span,#sync{word-break:auto-phrase;text-wrap:pretty}h1,h2{text-wrap:balance}
+@media(max-width:700px){td,th{word-break:normal}}
