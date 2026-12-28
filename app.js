@@ -7,7 +7,7 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
 };
 const COUNTS = [10, 20, 0], CAPS = [10, 20, 30, 0];
-let QA = [], LA = [], CHS = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {};
+let QA = [], LA = [], CHS = {}, MK = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {};
 let set = { ch: [1, 2, 3, 4, 5, 6, 7], n: 10, scope: 'all', cap: 20, g: 3 };
 try { set = { ...set, ...JSON.parse(localStorage.getItem('pancier-set')) }; } catch {}
 const saveSet = () => { try { localStorage.setItem('pancier-set', JSON.stringify(set)); } catch {} };
@@ -181,7 +181,10 @@ function moveBox() {
     h('button', { id: 'mvl', type: 'button', className: 'ghost', onclick: () => { const n = Store.load(mv.inp.trim()); if (n > 0) mv.inp = ''; say(n < 0 ? '読み込めませんでした。書き出した文字を、最初から最後まで貼り付けてください。' : n ? `${n}件の記録を読み込みました。` : 'この端末の記録のほうが新しいため、変更はありません。'); } }, '貼り付けた記録を読み込む'),
     h('p', { role: 'status', className: 'note' }, mv.msg));
 }
-const missItem = (q, a = null) => h('li', {}, h('p', { className: 'src' }, `${q.id} ${chName(q)}`), h('p', {}, h('b', {}, q.q)), h('p', {}, '正解: ' + q.o[0]), h('p', { className: 'note' }, q.ex), (f => f.length ? h('details', { className: 'figd' }, h('summary', {}, '図で確認'), f) : null)(Fig.explain(q, lesOf(q), a)));
+// 「間違っているもの」を選ぶ問題は、読み落とさないように印を付ける(模擬試験では本番に合わせて付けない)
+const qText = q => q.ng ? q.q.split(/(間違っている|正しくない|ではないもの|ふさわしくない)/).map((t, i) => i % 2 ? h('mark', {}, t) : t) : q.q;
+const ansLabel = q => q.ng && /間違っている|正しくない/.test(q.q) ? '間違っているのは' : q.ng ? '答えは' : '正解';
+const missItem = (q, a = null) => h('li', {}, h('p', { className: 'src' }, `${q.id} ${chName(q)}`), h('p', {}, h('b', {}, qText(q))), h('p', {}, ansLabel(q) + ': ' + q.o[0]), h('p', { className: 'note' }, q.ex), (f => f.length ? h('details', { className: 'figd' }, h('summary', {}, '図で確認'), f) : null)(Fig.explain(q, lesOf(q), a)));
 
 function startQuiz(ids, from) {
   quiz = { items: ids.map(id => ({ id, ord: shuffle([0, 1, 2, 3]), a: null })), i: 0, from };
@@ -201,14 +204,14 @@ function quizView() {
   return h('div', { className: 'in narrow' },
     h('div', { className: 'qhead' }, h('span', {}, `${quiz.i + 1} / ${total}問　${chName(q)}`), h('button', { id: 'quit', type: 'button', onclick: quit }, 'やめる')),
     h('div', { className: 'prog' }, h('i', { style: `width:${100 * (quiz.i + (open ? 1 : 0)) / total}%` })),
-    h('h1', { className: 'q' }, q.q),
+    h('h1', { className: 'q' }, qText(q)),
     h('ol', { className: 'opts' }, it.ord.map((o, k) => {
       const cls = !open ? '' : o === 0 ? 'ok' : o === it.a ? 'ng' : '';
       return h('li', {}, h('button', { id: 'o' + k, type: 'button', className: cls, disabled: open, onclick: () => answer(k) },
         h('span', { className: 'no' }, String(k + 1)), h('span', {}, q.o[o]), h('em', {}, cls === 'ok' ? '正解' : cls === 'ng' ? 'あなたの回答' : '')));
     })),
     open ? h('section', { className: 'exp', tabIndex: -1 },
-      h('h2', { className: it.a === 0 ? 'y' : 'n' }, it.a === 0 ? '正解です' : `不正解です。正解は「${q.o[0]}」`),
+      h('h2', { className: it.a === 0 ? 'y' : 'n' }, it.a === 0 ? '正解です' : ['不正解です。', h('span', { style: 'white-space:nowrap' }, q.ng ? ansLabel(q) : '正解は'), `「${q.o[0]}」`]),
       h('p', {}, q.ex), Fig.explain(q, lesOf(q), it.a), h('h3', {}, 'ほかの選択肢'), h('p', {}, q.ot),
       h('p', { className: 'src' }, q.ok ? ['資料: ', q.url ? h('a', { href: q.url, target: '_blank', rel: 'noopener' }, q.src) : q.src] : '一般的な知識による問題です。公式テキストで確認してください。', `　問題番号 ${q.id}`),
       h('div', { className: 'marks' }, it.a === 0 ? mark('mu', 'u', r?.u, '自信がなかった') : null, mark('mf', 'f', r?.f, '要確認')),
@@ -232,7 +235,7 @@ function resultView() {
 const saveExam = () => { try { exam ? localStorage.setItem('pancier-exam', JSON.stringify(exam)) : localStorage.removeItem('pancier-exam'); } catch {} };
 const dist = () => ({ ...Stats.DIST[set.g], ...Store.get('C-' + set.g)?.dist });
 // 模擬試験の範囲。2級には3級の範囲を「8章」として混ぜる
-const exPool = (g = set.g) => QA.filter(q => q.grade === g || g === 2).map(q => ({ id: q.id, ch: q.grade === g ? q.ch : 8 }));
+const exPool = (g = set.g) => QA.filter(q => q.grade === g || g === 2).map(q => ({ id: q.id, ch: q.grade === g ? q.ch : 8, sec: q.sec, ng: q.ng }));
 const exCh = c => c === 8 ? '3級の範囲' : CH[c - 1], exNo = c => c === 8 ? '3級の範囲' : `${c}章 ${CH[c - 1]}`;
 const chCount = c => exPool().filter(q => q.ch === c).length;
 const mine = r => (r.g || 3) === set.g, byT = (a, b) => a.t - b.t;
@@ -242,13 +245,16 @@ const pct = x => Math.round(100 * x);
 const left = () => Math.max(0, Math.ceil((exam.end - Date.now()) / 1000));
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-function startExam() {
+// 過去問型の模試。k は A か B、なければおまかせ
+const MOCK = { A: '第31回型', B: '第32回型' }, mockName = r => MOCK[r.k2] ? `模試 ${MOCK[r.k2]}` : '模擬試験';
+function startExam(k) {
+  const g3 = set.g === 3, ids = MK[set.g]?.[k] || Stats.pick(exPool(), Store.get, dist(), Math.random, g3 ? 0.2 : 0, g3);
   const now = Date.now();
-  exam = { id: 'E-' + now, g: set.g, start: now, end: now + Stats.EXAM.min * 6e4, i: 0, items: Stats.pick(exPool(), Store.get, dist()).map(id => ({ id, ord: shuffle([0, 1, 2, 3]), a: null, m: 0 })) };
+  exam = { id: 'E-' + now, g: set.g, start: now, end: now + Stats.EXAM.min * 6e4, i: 0, k2: MK[set.g]?.[k] ? k : '', items: ids.map(id => ({ id, ord: shuffle([0, 1, 2, 3]), a: null, m: 0 })) };
   ask = ''; view = 'exam'; saveExam(); render(true);
 }
 function finishExam() {
-  const g = exam.g || 3, r = { ...Stats.grade(exam, Object.fromEntries(exPool(g).map(q => [q.id, q])), Date.now()), g };
+  const g = exam.g || 3, r = { ...Stats.grade(exam, Object.fromEntries(exPool(g).map(q => [q.id, q])), Date.now()), g, k2: exam.k2 || '' };
   if (set.g !== g) useGrade(g);
   Store.add(exam.id, 'e', r, exam.id);
   for (const it of exam.items) if (it.a !== null) Store.add(it.id, 'a', it.a === 0 ? 1 : 0, exam.id + it.id);  // 復習にも反映する
@@ -292,7 +298,7 @@ function examResult() {
   const r = Store.get(res), miss = r.x.filter(e => byId[e.i]), ng = miss.filter(e => e.a !== null), pass = r.ok >= Stats.EXAM.pass * r.n / 100;
   return [
     h('section', { className: 'score' }, h('div', { className: 'in' }, h('h1', {}, h('b', {}, String(r.ok)), ` / ${r.n}点`),
-      h('p', { style: 'margin:8px 0 0' }, `${pass ? '合格基準の70点を超えました' : `合格基準の70点まで、あと${Math.ceil(Stats.EXAM.pass * r.n / 100) - r.ok}点です`}。${md(r.t)}実施、所要時間${Math.ceil(r.ms / 6e4)}分。`.replace('超えました', r.ok === 70 ? '満たしました' : '超えました')))),
+      h('p', { style: 'margin:8px 0 0' }, `${pass ? '合格基準の70点を超えました' : `合格基準の70点まで、あと${Math.ceil(Stats.EXAM.pass * r.n / 100) - r.ok}点です`}。${MOCK[r.k2] ? mockName(r) + '、' : ''}${md(r.t)}実施、所要時間${Math.ceil(r.ms / 6e4)}分。`.replace('超えました', r.ok === 70 ? '満たしました' : '超えました')))),
     h('div', { className: 'in narrow' },
       h('div', { className: 'two' }, miss.length ? h('button', { id: 'exre', type: 'button', className: 'cta', onclick: () => startQuiz(shuffle(miss.map(e => e.i))) }, `間違えた${miss.length}問を解き直す`) : null,
         h('button', { id: 'exst', type: 'button', className: 'ghost', onclick: () => go('stat') }, '分析を見る')),
@@ -310,26 +316,29 @@ function statView() {
   const secs = c => (c === 8 ? LA.filter(x => x.grade === 3) : L.filter(x => x.ch === c)).map(x => { const a = inLes(x).map(q => Store.get(q.id)).filter(r => r?.n); return { x, n: a.length, bad: a.filter(r => !r.last || !r.first).length }; })
     .filter(s => s.bad).sort((a, b) => b.bad / b.n - a.bad / a.n || b.bad - a.bad).slice(0, 2);
   const setD = (c, v) => { Store.add('C-' + set.g, 'e', { k: 'conf', dist: { ...dist(), [c]: v } }); render(); };
-  const hist = [...ex.map(r => ({ t: r.t, s: r.ok / r.n, l: `${r.ok}点`, id: r.id })), ...ps.map(r => { const a = Object.values(r.ch).reduce((x, [o, n]) => [x[0] + o, x[1] + n], [0, 0]); return { t: r.t, s: a[0] / a[1], l: `${a[0]} / ${a[1]}`, past: r.id }; })].sort((a, b) => a.t - b.t);
+  const hist = [...ex.map(r => ({ t: r.t, s: r.ok / r.n, l: `${r.ok}点`, id: r.id, nm: mockName(r) })), ...ps.map(r => { const a = Object.values(r.ch).reduce((x, [o, n]) => [x[0] + o, x[1] + n], [0, 0]); return { t: r.t, s: a[0] / a[1], l: `${a[0]} / ${a[1]}`, past: r.id }; })].sort((a, b) => a.t - b.t);
   const running = exam && left();
   return [
     h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, `${set.g}級の模擬試験`),
-      h('p', { className: 'lead' }, '本番と同じ100問・70分です。試験中は解説が出ません。途中で閉じても時間は進み、時間切れで自動採点します。'),
+      h('p', { className: 'lead' }, h('span', {}, '本番と同じ100問・70分です。試験中は解説が出ません。'), h('span', {}, '途中で閉じても時間は進み、時間切れで自動採点します。'), set.g === 3 ? h('span', {}, '第31回型と第32回型は、公式過去問と同じ範囲と順番で出します。問題文はこのアプリのものです。') : null),
+      !running && MK[set.g] ? h('div', { className: 'mocks' }, Object.keys(MK[set.g]).map(k => { const a = ex.filter(r => r.k2 === k).map(r => r.ok);
+        return h('button', { id: 'mk' + k, type: 'button', onclick: () => startExam(k) }, h('b', {}, `模試 ${MOCK[k]}`), h('span', {}, a.length ? `${a.length}回受験、最高${Math.max(...a)}点` : 'まだ受けていません')); }),
+        h('button', { id: 'exgo', type: 'button', disabled: sum !== 100, onclick: () => startExam() }, h('b', {}, 'おまかせ'), h('span', {}, sum === 100 ? '毎回ちがう100問' : '出題数の合計を100問にしてください'))) :
       h('button', { id: 'exgo', type: 'button', className: 'cta', disabled: !running && (sum !== 100 || lack.length > 0), onclick: () => running ? go('exam') : startExam() }, running ? '試験の続きに戻る' : lack.length ? '問題を準備中です' : sum === 100 ? '模擬試験を始める' : '出題数の合計を100問にしてください'),
       lack.length && !running ? h('p', { className: 'lead', style: 'margin:12px 0 0' }, `${lack.map(exNo).join('、')}の問題がまだ足りません。追加すると受けられます。`) : null)),
     h('div', { className: 'in stat' },
       h('section', {}, h('h2', {}, '合格率の目安'),
         e.enough && !lack.length ? [h('p', { className: 'big' }, h('b', {}, `約${pct(e.p)}%`)), h('p', {}, `${e.hi - e.lo >= 0.05 ? `${pct(e.lo)}〜${pct(e.hi)}%の幅があります。` : ''}予想される得点は${Math.round(e.mu)}点前後で、合格基準は70点です。`)]
-          : [h('p', { className: 'big' }, h('b', {}, 'データ不足')), h('p', {}, lack.length ? 'すべての章の問題がそろうと表示します。' : [e.need ? `あと${e.need}問` : '', e.few.length ? `${e.few.map(c => c === 8 ? '3級の範囲' : c + '章').join('・')}は5問以上` : ''].filter(Boolean).join('、') + '解くと表示します。模擬試験を1回受けると、まとめて集まります。')],
+          : [h('p', { className: 'big' }, h('b', {}, 'データ不足')), h('p', {}, lack.length ? 'すべての章の問題がそろうと表示します。' : [e.need ? `あと${e.need}問` : '', e.few.length ? `${e.few.map(c => c === 8 ? '3級の範囲' : c + '章').join('・')}は3問以上` : ''].filter(Boolean).join('、') + '解くと表示します。模擬試験を1回受けると、まとめて集まります。')],
         h('p', { className: 'note' }, `このアプリの問題をもとにした目安です。初めて解いたときの正誤と、最近の結果を重く見ています。${e.official ? `公式の${e.official}問の得点で補正しました。` : '公式の過去問などの得点を入れると、幅が狭まります。'}`)),
       h('section', {}, h('h2', {}, '得点の推移'),
         hist.length ? h('div', { className: 'hist' }, hist.map(r => h(r.id ? 'button' : 'div', r.id ? { type: 'button', id: r.id, className: 'row', onclick: () => { res = r.id; go('eres'); } } : { className: 'row' },
-          h('span', {}, `${md(r.t)} ${r.id ? '模擬試験' : '公式'}`), h('div', { className: 'bar pass' }, h('i', { style: `width:${100 * r.s}%` })), h('span', {}, r.l)))) : h('p', { className: 'note' }, '模擬試験を受けると、ここに得点が並びます。'),
+          h('span', {}, `${md(r.t)} ${r.id ? r.nm : '公式'}`), h('div', { className: 'bar pass' }, h('i', { style: `width:${100 * r.s}%` })), h('span', {}, r.l)))) : h('p', { className: 'note' }, '模擬試験を受けると、ここに得点が並びます。'),
         hist.length ? h('p', { className: 'note' }, `縦の線が合格基準の70%です。${ex.length ? '模擬試験は、押すと結果を見直せます。' : ''}`) : null),
       h('section', { className: 'wide' }, h('h2', {}, '復習する章'),
         e.total ? [h('p', { className: 'note' }, '100問のうち、失点しそうな数の多い順です。正答率が低く、出題数の多い章ほど上に来ます。'),
           h('ol', { className: 'weak' }, weak.map(c => h('li', {}, h('div', { className: 'row' }, h('span', {}, Icon('croissant'), exNo(c.ch)), h('div', { className: 'bar' }, h('i', { style: `width:${100 * c.p}%` })),
-            h('span', {}, c.seen < 5 ? '回答が少ない' : `失点 約${Math.round(c.loss)} / ${c.n}問`)),
+            h('span', {}, c.seen < 3 ? '回答が少ない' : `失点 約${Math.round(c.loss)} / ${c.n}問`)),
             secs(c.ch).map(s => h('button', { type: 'button', className: 'link', onclick: () => go('lesson', s.x) }, `${s.x.t}(${s.n}問中${s.bad}問で間違い)`)))))]
           : h('p', { className: 'note' }, 'クイズを解くと、苦手な章と読み直す節が出ます。')),
       h('section', { className: 'wide' },
@@ -346,7 +355,7 @@ function statView() {
           ps.length ? h('ul', { className: 'miss' }, ps.map(r => { const a = Object.values(r.ch).reduce((x, [o, n]) => [x[0] + o, x[1] + n], [0, 0]);
             return h('li', {}, `${md(r.t)} ${a[0]} / ${a[1]}問 `, h('button', { id: 'del' + r.id, type: 'button', className: 'link', onclick: () => { Store.add(r.id, 'e', { del: 1 }); render(); } }, 'この得点を消す')); })) : null),
         h('details', {}, h('summary', {}, `章ごとの出題数を変える(合計 ${sum}問)`),
-          h('p', { className: 'note' }, `公式の出題数は公表されていないため、公式テキストのページ数に合わせた仮の配分です。${set.g === 2 ? '3級の範囲の10問も仮の数です。' : ''}過去問で確かめた数に変えられます。`),
+          h('p', { className: 'note' }, set.g === 3 ? '初めの数は、公式過去問の第31回と第32回で数えた配分です。変えた数は「おまかせ」の模擬試験と、合格率の目安に使います。' : '公式の出題数は公表されていないため、公式テキストのページ数に合わせた仮の配分です。3級の範囲の10問も仮の数です。過去問で確かめた数に変えられます。'),
           cs.map(c => { const v = D[c]; return h('div', { className: 'ppr' }, h('span', {}, exNo(c)), h('div', { className: 'step' },
             h('button', { id: 'dm' + c, type: 'button', 'aria-label': `${exNo(c)}を減らす`, disabled: v <= 0, onclick: () => setD(c, v - 1) }, '−'), h('b', {}, `${v}問`),
             h('button', { id: 'dp' + c, type: 'button', 'aria-label': `${exNo(c)}を増やす`, disabled: chCount(c) > 0 && v >= chCount(c), onclick: () => setD(c, v + 1) }, '＋'))); }),
@@ -381,7 +390,7 @@ const valid = z => z && Array.isArray(z.items) && z.items.length && z.items.ever
 async function boot(hot) {
   try {
     const [d, l] = await Promise.all(['questions.json', 'lessons.json'].map(async f => window.loadData ? loadData(f) : (await fetch(f)).json()));
-    LA = l; QA = d.questions; CHS = d.chapters; byId = Object.fromEntries(QA.map(q => [q.id, q])); useGrade(set.g === 2 ? 2 : 3);
+    LA = l; QA = d.questions; CHS = d.chapters; MK = d.mocks || {}; byId = Object.fromEntries(QA.map(q => [q.id, q])); useGrade(set.g === 2 ? 2 : 3);
   } catch (e) { if (e?.gate) return e.gate(app, h); app.replaceChildren(h('p', { className: 'in load' }, '問題を読み込めませんでした。ページを開き直してください。')); return; }
   let z = hot?.quiz; if (!z) try { z = JSON.parse(localStorage.getItem('pancier-quiz')); } catch {}
   if (valid(z)) { quiz = z; view = z.i < z.items.length ? 'quiz' : 'result'; }

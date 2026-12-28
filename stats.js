@@ -1,19 +1,22 @@
 // 模擬試験の出題、採点と、合格率の計算。画面には触れない。
 const Stats = (() => {
   const EXAM = { n: 100, min: 70, pass: 70 };
-  // 仮の配分。公式テキスト3級の各章の本文ページ数に合わせた(公式の出題数は非公表)
-  // 2級は「8 = 3級の範囲」を10問混ぜ、残りをページ数で分ける
-  const DIST = { 3: { 1: 6, 2: 24, 3: 30, 4: 7, 5: 21, 6: 6, 7: 6 }, 2: { 1: 13, 2: 13, 3: 13, 4: 8, 5: 17, 6: 14, 7: 12, 8: 10 } };
+  // 3級は公式過去問(第31回・第32回)で数えた配分。2回の差は2章と3章の1問だけだった
+  // 2級は仮の配分。「8 = 3級の範囲」を10問混ぜ、残りをページ数で分ける
+  const DIST = { 3: { 1: 6, 2: 20, 3: 34, 4: 8, 5: 23, 6: 5, 7: 4 }, 2: { 1: 13, 2: 13, 3: 13, 4: 8, 5: 17, 6: 14, 7: 12, 8: 10 } };
   const DAY = 864e5, HALF = 30, K = 6;
 
   // 章ごとに決めた数だけ選ぶ。まだ解いていない問題、次に長く解いていない問題を優先する
-  function pick(qs, get, dist, rnd = Math.random) {
+  // ng は「間違っているもの」を選ぶ問題の割合。inOrder なら本番と同じくテキストの順に並べる
+  function pick(qs, get, dist, rnd = Math.random, ng = 0, inOrder = false) {
     const out = [];
     for (const c in dist) {
-      const a = qs.filter(q => q.ch === +c).map(q => ({ id: q.id, t: get(q.id)?.t || 0, r: rnd() }));
+      const a = qs.filter(q => q.ch === +c).map(q => ({ id: q.id, ng: q.ng, t: get(q.id)?.t || 0, r: rnd() }));
       a.sort((x, y) => x.t - y.t || x.r - y.r);
-      out.push(...a.slice(0, dist[c]).map(x => x.id));
+      const k = Math.min(Math.round(dist[c] * ng), a.filter(x => x.ng).length), head = a.filter(x => x.ng).slice(0, k), rest = a.filter(x => !head.includes(x));
+      out.push(...[...head, ...(ng ? [...rest.filter(x => !x.ng), ...rest.filter(x => x.ng)] : rest)].slice(0, dist[c]).map(x => x.id));
     }
+    if (inOrder) { const at = Object.fromEntries(qs.map(q => [q.id, q.ch * 100 + (q.sec || 0)])); return out.map(id => [at[id], rnd(), id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); }
     return out.map(id => [rnd(), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   }
 
@@ -68,7 +71,7 @@ const Stats = (() => {
     }
     off /= prec; mu = Math.min(EXAM.n, Math.max(0, mu + off)); v += 1 / prec;
     const cut = EXAM.pass - 0.5, at = (x, s) => Math.min(0.99, Math.max(0.01, phi((x - cut) / Math.sqrt(s))));
-    const total = Object.values(seen).reduce((a, b) => a + b, 0), few = chs.filter(c => dist[c] && (seen[c] || 0) < 5);
+    const total = Object.values(seen).reduce((a, b) => a + b, 0), few = chs.filter(c => dist[c] && (seen[c] || 0) < 3);
     const p = at(mu, bin + v), lo = Math.min(p, at(mu - Math.sqrt(v), bin)), hi = Math.max(p, at(mu + Math.sqrt(v), bin));
     return { mu, p, lo, hi,
       ch, total, few, need: Math.max(0, 60 - total), enough: total >= 60 && !few.length, official };
