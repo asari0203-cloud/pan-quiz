@@ -17,9 +17,10 @@ const Breads = (() => {
   const photo = b => 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(b.q === b.n || /[ぁ-ん]/.test(b.q) ? b.q : `${b.n} ${b.q}`);
   function show(b) {
     const d = h('dialog', { className: 'bd', 'aria-label': b.n }), close = () => d.close();
-    d.append(h('img', { src: src(b), alt: b.n + 'のイラスト', width: 480, height: 360 }), h('div', { className: 'bdt' }, h('h2', {}, b.n), h('p', { className: 'src' }, b.p), h('p', {}, b.d),
+    d.append(h('img', { src: src(b), alt: b.n + 'のイラスト', width: 480, height: 360 }), h('div', { className: 'bdt' }, h('h2', {}, b.n), h('p', { className: 'src' }, b.p), b.m ? h('p', {}, h('b', {}, '名前の意味: '), b.m) : null, h('p', {}, b.d),
       h('p', {}, h('a', { href: photo(b), target: '_blank', rel: 'noopener' }, '本物の写真を画像検索で見る')),
       b.l.map(id => open.lesson(id)).filter(Boolean).map(x => h('button', { type: 'button', className: 'link', onclick: () => { close(); open.go(x); } }, `${x.grade}級テキスト: ${x.t}`)),
+      h('button', { id: 'bda', type: 'button', className: 'link', onclick: () => { close(); open.ask(b); } }, 'このパンについてAIに質問する'),
       h('button', { id: 'bdx', type: 'button', className: 'ghost', onclick: close }, '閉じる')));
     d.addEventListener('click', e => { if (e.target === d) close(); });
     d.addEventListener('close', () => d.remove());
@@ -34,6 +35,10 @@ const Breads = (() => {
     const list = [...new Set([...ok, ...inQ, ...(ok.length ? rest : [])])].slice(0, 4);
     return list.length ? h('figure', { className: 'fg' }, h('figcaption', {}, h('h3', {}, list.length > 1 ? 'パンの形を見比べる' : 'パンの形')), grid(list, b => list.length > 1 && ok.includes(b) && !/間違っている|正しくない/.test(q.q))) : null;
   }
+  // 覚えるためのカード。名前、国、名前の意味、特徴をまとめて見せる。cls は 'hit' 正解、'mis' 間違えて選んだもの
+  const learn = (b, label = '', cls = '') => h('div', { className: 'bl ' + cls }, h('button', { type: 'button', className: 'blp', 'aria-label': b.n + 'の大きな絵と説明', 'aria-haspopup': 'dialog', onclick: () => show(b) }, h('img', { src: src(b), alt: '', width: 480, height: 360, loading: 'lazy' })),
+    h('div', {}, label ? h('em', {}, label) : null, h('b', {}, b.n), h('dl', {}, [['国など', b.p], ['名前の意味', b.m], ['特徴', b.d]].filter(x => x[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))));
+  const text = b => `パンの名前: ${b.n}\n国や地域: ${b.p}\n${b.m ? `名前の意味: ${b.m}\n` : ''}特徴: ${b.d}`;
   const lesson = id => all.filter(b => b.l.includes(id));
-  return { init, find, quiz, lesson, grid, all: () => all, src };
+  return { init, find, quiz, lesson, grid, learn, text, src, all: () => all, get: k => all.find(b => b.k === k) };
 })();

@@ -16,6 +16,7 @@ const Store = (() => {
     if (ev.k === 'a') {
       r.n = (r.n || 0) + 1;
       if (ev.v) r.c = (r.c || 0) + 1;
+      else { r.k = 0; if (ev.w !== undefined) r.w = { ...r.w, [ev.w]: (r.w?.[ev.w] || 0) + 1 }; }   // w: 間違えて選んだ答えと回数
       if (r.first === undefined) r.first = ev.v ? 1 : 0;
       if (!r.t || ev.t >= r.t) { r.last = ev.v ? 1 : 0; r.s = ev.v ? (r.s || 0) + 1 : 0; r.u = 0; r.t = ev.t; }
       r.h = [...(r.h || []), [ev.t, ev.v ? 1 : 0]].sort((a, b) => a[0] - b[0]).slice(-20);
@@ -26,6 +27,7 @@ const Store = (() => {
       if (i < 0 || i === r.h.length - 1) r.u = ev.v ? 1 : 0;
     }
     if (ev.k === 'r') r.r = ev.v ? 1 : 0;   // テキストの節を読んだ(番号は L3-章-節)
+    if (ev.k === 'k') r.k = ev.v ? 1 : 0;   // 間違いノートで「覚えた」を付けた。また間違えると外れる
     if (ev.k === 'f') r.f = ev.v ? 1 : 0;   // 要確認
     r.ids = [...(r.ids || []), ev.id].slice(-20);
     return r;
@@ -46,8 +48,8 @@ const Store = (() => {
   const list = head => [...new Set([...Object.keys(base), ...pend.map(e => e.q)])].filter(q => q.startsWith(head)).map(q => ({ id: q, ...get(q) })).filter(r => !r.del);
 
   // id を渡すと、同じ操作を2回呼んでも1回だけ数える
-  function add(q, k, v, id) {
-    pend.push({ id: id || Date.now().toString(36) + Math.random().toString(36).slice(2, 7), q, k, v, t: Date.now() });
+  function add(q, k, v, id, w) {
+    pend.push({ id: id || Date.now().toString(36) + Math.random().toString(36).slice(2, 7), q, k, v, t: Date.now(), ...(w === undefined || w === null ? {} : { w }) });
     keep(); status(); flush();
   }
   // 引っ越し: すべての記録を1つの文字列にする。読み込みは、問題ごとに新しいほうを残す
@@ -58,13 +60,13 @@ const Store = (() => {
   }
   function load(text) {
     let d; try { d = JSON.parse(text); } catch { return -1; }
-    const ok = r => r && typeof r === 'object' && !Array.isArray(r) && (r.h === undefined || Array.isArray(r.h) && r.h.every(e => Array.isArray(e) && Number.isFinite(e[0])));
-    if (d?.app !== 'pancier' || !d.recs || typeof d.recs !== 'object') return -1;
     const nums = o => o && typeof o === 'object' && Object.values(o).every(v => [v].flat().every(Number.isFinite));
+    const ok = r => r && typeof r === 'object' && !Array.isArray(r) && (r.h === undefined || Array.isArray(r.h) && r.h.every(e => Array.isArray(e) && Number.isFinite(e[0]))) && (r.w === undefined || nums(r.w));
+    if (d?.app !== 'pancier' || !d.recs || typeof d.recs !== 'object') return -1;
     const kind = { E: r => nums(r.ch) && Array.isArray(r.x) && Number.isFinite(r.ok) && Number.isFinite(r.n), P: r => nums(r.ch), C: r => nums(r.dist) };
     let n = 0;
     for (const [q, r] of Object.entries(d.recs)) {
-      if (!/^([23]-[1-7]-\d{2,3}|L[23]-\d+-\d+|[EP]-\d+|C-[23])$/.test(q) || !ok(r) || !(r.del || !kind[q[0]] || kind[q[0]](r))) continue;
+      if (!/^([23]-[1-7]-\d{2,3}|L[23]-\d+-\d+|[EP]-\d+|C-[23]|B-[A-Za-z]{1,24})$/.test(q) || !ok(r) || !(r.del || !kind[q[0]] || kind[q[0]](r))) continue;
       const cur = get(q);
       if (cur && (cur.t || 0) >= (r.t || 0) && !(r.r && !cur.r)) continue;
       const { ids, ...v } = r;

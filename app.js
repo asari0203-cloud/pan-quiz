@@ -7,8 +7,8 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
 };
 const COUNTS = [10, 20, 0], CAPS = [10, 20, 30, 0];
-let QA = [], LA = [], CHS = {}, MK = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {}, zk = '';
-let set = { ch: [1, 2, 3, 4, 5, 6, 7], n: 10, scope: 'all', cap: 20, g: 3 };
+let QA = [], LA = [], CHS = {}, MK = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {}, zk = '', bq = null, nt = { got: false, kind: 'q', ch: 0, hide: false, show: {}, n: 20 };
+let set = { ch: [1, 2, 3, 4, 5, 6, 7], n: 10, scope: 'all', cap: 20, g: 3, bt: '', bd: 'n', bs: 'all', bn: 10 };
 try { set = { ...set, ...JSON.parse(localStorage.getItem('pancier-set')) }; } catch {}
 const saveSet = () => { try { localStorage.setItem('pancier-set', JSON.stringify(set)); } catch {} };
 const saveQuiz = () => { try { localStorage.setItem('pancier-quiz', JSON.stringify(quiz)); } catch {} };
@@ -42,11 +42,12 @@ function nav() {
   paint();
   if (view === 'exam') { $('#grade').replaceChildren(h('b', {}, `${exam.g || 3}級`)); return $('#nav').replaceChildren(); }
   $('#grade').replaceChildren(...[3, 2].map(g => h('button', { id: 'gr' + g, type: 'button', 'aria-pressed': String(set.g === g), onclick: () => {
-    if (set.g === g) return; useGrade(g); go(view === 'zukan' ? 'zukan' : view === 'lesson' || view === 'text' ? 'text' : view === 'eres' || view === 'stat' ? 'stat' : 'home'); } }, g + '級')));
-  const text = ['text', 'lesson', 'zukan'].includes(view), st = view === 'stat' || view === 'eres', on = quiz && quiz.i < quiz.items.length;
+    if (set.g === g) return; useGrade(g); go(['zukan', 'note'].includes(view) ? view : view === 'lesson' || view === 'text' ? 'text' : view === 'eres' || view === 'stat' ? 'stat' : 'home'); } }, g + '級')));
+  const text = ['text', 'lesson', 'zukan'].includes(view), st = view === 'stat' || view === 'eres', nb = view === 'note', qz = !text && !st && !nb, bon = bq && bq.i < bq.items.length, on = quiz && quiz.i < quiz.items.length;
   $('#nav').replaceChildren(
-    h('button', { id: 'nv-q', type: 'button', 'aria-current': text || st ? 'false' : 'page', onclick: () => go(on ? 'quiz' : 'home') }, Icon('bagel', '', !text && !st), 'クイズ'),
+    h('button', { id: 'nv-q', type: 'button', 'aria-current': qz ? 'page' : 'false', onclick: () => go(on ? 'quiz' : bon ? 'bq' : 'home') }, Icon('bagel', '', qz), 'クイズ'),
     h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('melon', '', text), 'テキスト'),
+    h('button', { id: 'nv-n', type: 'button', 'aria-current': nb ? 'page' : 'false', onclick: () => go('note') }, Icon('pretzel', '', nb), 'ノート'),
     h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('curry', '', st), '模試・分析'));
 }
 function textView() {
@@ -71,7 +72,7 @@ function zukanView() {
   return [
     h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, 'パン図鑑'),
       h('p', { className: 'lead' }, `テキストに出てくるパン${all.length}種類のイラストです。押すと、大きな絵と、本物の写真を探すリンクが出ます。`),
-      h('div', { className: 'seg' }, ['', ...gs].map((g, i) => h('button', { id: 'zg' + i, type: 'button', 'aria-pressed': String(zk === g), onclick: pickG(g) }, g || 'すべて'))))),
+      h('div', { className: 'seg' }, ['', ...gs].map((g, i) => h('button', { id: 'zg' + i, type: 'button', 'aria-pressed': String(zk === g), onclick: pickG(g) }, g || 'すべて'))), h('button', { id: 'zkq', type: 'button', className: 'cta', style: 'margin-top:14px', onclick: () => go('bqh') }, 'パンの種類クイズに挑戦'))),
     h('div', { className: 'in zks' }, gs.filter(g => !zk || g === zk).map(g => h('section', {}, h('h2', {}, g), Breads.grid(all.filter(b => b.g === g)))),
       h('p', {}, h('button', { id: 'zkb', type: 'button', className: 'link', onclick: () => go('text') }, 'テキストの目次に戻る'))),
   ];
@@ -93,6 +94,7 @@ function lessonView() {
       back ? h('button', { id: 'lq', type: 'button', className: 'cta', onclick: () => go('quiz') }, 'クイズに戻る')
         : h('button', { id: 'lq', type: 'button', className: 'cta', onclick: () => { done(); startQuiz(shuffle(qs).map(q => q.id), x.id); } }, `確認問題を解く(${qs.length}問)`),
       h('button', { id: 'lr', type: 'button', className: 'ghost', 'aria-pressed': String(!!r), onclick: () => { Store.add(x.id, 'r', r ? 0 : 1); render(); } }, r ? '✓ 読み終えた' : '読み終えた印を付ける')),
+    h('div', { className: 'akst' }, askBtn(() => askL(x), 'わからない所をAIに質問')),
     h('div', { className: 'pn' }, i ? h('button', { id: 'lp', type: 'button', onclick: () => go('lesson', L[i - 1]) }, '← ' + L[i - 1].t) : h('span'),
       i < L.length - 1 ? h('button', { id: 'ln', type: 'button', onclick: () => { done(); go('lesson', L[i + 1]); } }, L[i + 1].t + ' →') : null));
 }
@@ -166,6 +168,7 @@ function home() {
         COUNTS.map(c => btn('n-' + c, set.n === c, c ? c + '問' : '全部', () => { set.n = c; })))),
       h('div', { className: 'go' }, h('button', { id: 'go', type: 'button', className: 'cta', disabled: !n, onclick: () => startQuiz(shuffle(pool()).slice(0, take).map(q => q.id)) },
         n ? `${take}問を始める` : 'この条件の問題はありません'))),
+    Breads.all().length ? breadEntry() : null,
     h('section', { className: 'in rec' }, h('h2', {}, '章ごとの記録'),
       done ? CH.map((name, i) => h('div', { className: 'row' }, h('span', {}, Icon('croissant'), name),
         h('div', { className: 'bar' }, h('i', { style: `width:${st[i].done ? 100 * st[i].good / st[i].done : 0}%` })),
@@ -198,7 +201,7 @@ function moveBox() {
 // 「間違っているもの」を選ぶ問題は、読み落とさないように印を付ける(模擬試験では本番に合わせて付けない)
 const qText = q => q.ng ? q.q.split(/(間違っている|正しくない|ではないもの|ふさわしくない)/).map((t, i) => i % 2 ? h('mark', {}, t) : t) : q.q;
 const ansLabel = q => q.ng && /間違っている|正しくない/.test(q.q) ? '間違っているのは' : q.ng ? '答えは' : '正解';
-const missItem = (q, a = null) => h('li', {}, h('p', { className: 'src' }, `${q.id} ${chName(q)}`), h('p', {}, h('b', {}, qText(q))), h('p', {}, ansLabel(q) + ': ' + q.o[0]), h('p', { className: 'note' }, q.ex), (f => f.length ? h('details', { className: 'figd' }, h('summary', {}, '図で確認'), f) : null)([Breads.quiz(q), ...Fig.explain(q, lesOf(q), a)].filter(Boolean)));
+const missItem = (q, a = null) => h('li', {}, h('p', { className: 'src' }, `${q.id} ${chName(q)}`), h('p', {}, h('b', {}, qText(q))), h('p', {}, ansLabel(q) + ': ' + q.o[0]), h('p', { className: 'note' }, q.ex), (f => f.length ? h('details', { className: 'figd' }, h('summary', {}, '図で確認'), f) : null)([Breads.quiz(q), ...Fig.explain(q, lesOf(q), a)].filter(Boolean)), h('p', {}, askBtn(() => askQ(q, a))));
 
 function startQuiz(ids, from) {
   quiz = { items: ids.map(id => ({ id, ord: shuffle([0, 1, 2, 3]), a: null })), i: 0, from };
@@ -206,11 +209,11 @@ function startQuiz(ids, from) {
 }
 function answer(k) {
   const it = quiz.items[quiz.i]; if (it.a !== null) return;
-  it.a = it.ord[k]; Store.add(it.id, 'a', it.a === 0 ? 1 : 0); saveQuiz(); render();
+  it.a = it.ord[k]; Store.add(it.id, 'a', it.a === 0 ? 1 : 0, undefined, it.a || undefined); saveQuiz(); render();
   const e = $('.exp'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', behavior: 'auto' });
 }
 function next() { quiz.i++; if (quiz.i >= quiz.items.length) view = 'result'; saveQuiz(); render(true); }
-function quit() { const x = LA.find(x => x.id === quiz?.from); quiz = null; saveQuiz(); x ? go('lesson', x) : go('home'); }
+function quit() { const x = LA.find(x => x.id === quiz?.from); const f = quiz?.from; quiz = null; saveQuiz(); x ? go('lesson', x) : go(f === 'note' ? 'note' : 'home'); }
 
 function quizView() {
   const it = quiz.items[quiz.i], q = byId[it.id], open = it.a !== null, r = Store.get(q.id), pl = open && Review.plan(r, q.id), total = quiz.items.length;
@@ -230,6 +233,8 @@ function quizView() {
       h('p', { className: 'src' }, q.ok ? ['資料: ', q.url ? h('a', { href: q.url, target: '_blank', rel: 'noopener' }, q.src) : q.src] : '一般的な知識による問題です。公式テキストで確認してください。', `　問題番号 ${q.id}`),
       h('div', { className: 'marks' }, it.a === 0 ? mark('mu', 'u', r?.u, '自信がなかった') : null, mark('mf', 'f', r?.f, '要確認')),
       lesOf(q) ? h('p', {}, h('button', { id: 'toles', type: 'button', className: 'link', onclick: () => go('lesson', lesOf(q)) }, `テキストで確認: ${lesOf(q).t}`)) : null,
+      h('p', {}, askBtn(() => askQ(q, it.a))),
+      it.a !== 0 ? h('p', { className: 'note' }, 'この問題を、間違いノートに入れました。') : null,
       pl ? h('p', { className: 'when' }, '次の復習: ', h('b', {}, Review.label(pl.due, Review.day(Date.now())))) : null,
       h('button', { id: 'next', type: 'button', className: 'cta', onclick: next }, quiz.i + 1 < total ? '次の問題へ' : '結果を見る')) : null);
 }
@@ -241,8 +246,133 @@ function resultView() {
     h('div', { className: 'in narrow' },
       h('div', { className: 'two' },
         miss.length ? h('button', { id: 'again', type: 'button', className: 'cta', onclick: () => startQuiz(shuffle(miss.map(x => x.id)), quiz.from) }, `間違えた${miss.length}問を解き直す`) : null,
-        h('button', { id: 'back', type: 'button', className: miss.length ? 'ghost' : 'cta', onclick: quit }, quiz.from ? 'テキストに戻る' : '章の選択に戻る')),
+        h('button', { id: 'back', type: 'button', className: miss.length ? 'ghost' : 'cta', onclick: quit }, quiz.from === 'note' ? 'ノートに戻る' : quiz.from ? 'テキストに戻る' : '章の選択に戻る')),
       miss.length ? [h('h2', {}, '間違えた問題'), h('ul', { className: 'miss' }, miss.map(x => missItem(byId[x.id], x.a)))] : h('p', {}, '全問正解です。')),
+  ];
+}
+// ── 間違いノート ──
+// 一度でも間違えたものが自動で入る。続けて2回正解するか、自分で印を付けると「覚えた」に移る
+const missed = r => !!r?.n && r.n > (r.c || 0), got = r => !!r.k || (r.s || 0) >= 2;
+const breadPool = () => set.g === 2 ? Breads.all() : Breads.all().filter(b => b.l.some(i => i.startsWith('L3-')));   // 2級は3級の範囲も含む
+const brec = b => Store.get('B-' + b.k);
+const topW = (r, ok) => Object.entries(r?.w || {}).filter(([k]) => ok(k)).sort((a, b) => b[1] - a[1])[0]?.[0];   // いちばん多く選んだ間違い
+const askBtn = (f, t = 'AIに質問する') => h('button', { type: 'button', className: 'akb', onclick: f }, t);
+const ltext = x => `節: ${x.t}(公式テキスト${x.grade}級 ${x.p}ページ)\n要点: ${x.pt.join(' / ')}\n${x.body.join('\n')}\n${x.tb.map(r => r.join(' | ')).join('\n')}\n${x.w.map(w => w.join(': ')).join('\n')}`.replaceAll('**', '');
+function askQ(q, a = null) {
+  const x = lesOf(q), br = [...new Set([q.q, ...q.o].flatMap(Breads.find))];
+  Ask.open({ title: q.q, chips: [a ? `「${q.o[a]}」は、どうして違うの?` : 'どうしてこれが正解なの?', '覚え方のコツを教えて', 'もっとくわしく教えて'],
+    data: `問題: ${q.q}\n選択肢: ${q.o.join(' / ')}\n${ansLabel(q)}: ${q.o[0]}\n${a ? `わたしが選んだ答え: ${q.o[a]}\n` : ''}解説: ${q.ex}${q.ot}\n${br.map(Breads.text).join('\n')}\n\n${x ? ltext(x) : ''}` });
+}
+function askL(x) {
+  const t = String(getSelection()).trim().replace(/\s+/g, ' ').slice(0, 120);   // 文字を選んでから押すと、その部分について聞ける
+  Ask.open({ title: x.t, data: ltext(x), text: t ? `「${t}」について、わかりやすく教えて` : '', chips: ['この節の大事な所を教えて', '覚え方のコツを教えて', '間違えやすい所はどこ?'] });
+}
+function askB(b, x = null) {
+  Ask.open({ title: b.n, data: Breads.text(b) + (x ? '\n\nわたしが間違えて選んだパン\n' + Breads.text(x) : '') + '\n\n' + b.l.map(i => LA.find(l => l.id === i)).filter(Boolean).slice(0, 2).map(ltext).join('\n\n'),
+    chips: [x ? `${x.n}との違いを教えて` : `${b.n}はどんなパン?`, '名前の由来と覚え方を教えて', '似ているパンとの見分け方は?'] });
+}
+function noteView() {
+  const bs = breadPool().filter(b => missed(brec(b))), qs = Q.filter(q => missed(Store.get(q.id)));
+  const qk = nt.kind === 'q', rec = x => qk ? Store.get(x.id) : brec(x), base = (qk ? qs : bs).filter(x => got(rec(x)) === nt.got), chs = [...new Set(base.map(x => x.ch))].sort();
+  if (qk && nt.ch && !chs.includes(nt.ch)) nt.ch = 0;
+  const list = base.filter(x => !qk || !nt.ch || x.ch === nt.ch).sort((a, b) => (rec(b).n - rec(b).c) - (rec(a).n - rec(a).c) || (rec(b).t || 0) - (rec(a).t || 0));
+  const N = g => (qk ? qs : bs).filter(x => got(rec(x)) === g).length;
+  const put = (o, id) => h('button', { id, type: 'button', 'aria-pressed': String(Object.entries(o).every(([k, v]) => nt[k] === v)), onclick: () => { Object.assign(nt, { show: {}, n: 20 }, o); render(); } });
+  const seg = (rows) => h('div', { className: 'seg' }, rows.map(([id, o, t]) => { const b = put(o, id); b.append(t); return b; }));
+  return [
+    h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, '間違いノート'),
+      h('p', { className: 'lead' }, h('span', {}, 'クイズや模擬試験で間違えたものが、自動で入ります。'), h('span', {}, '続けて2回正解すると、「覚えた」に移ります。')),
+      seg([['nk-q', { kind: 'q' }, `問題 ${qs.length}`], ['nk-b', { kind: 'b' }, `パンの種類 ${bs.length}`]]))),
+    h('div', { className: 'in narrow nt' },
+      seg([['ng-0', { got: false }, `これから覚える ${N(false)}`], ['ng-1', { got: true }, `覚えた ${N(true)}`]]),
+      qk && chs.length > 1 ? h('label', { className: 'ntc' }, '章 ', h('select', { id: 'nch', onchange: e => { nt.ch = +e.target.value; nt.n = 20; render(); } }, h('option', { value: 0, selected: !nt.ch }, 'すべての章'), chs.map(c => h('option', { value: c, selected: nt.ch === c }, `${c}章 ${CH[c - 1]}`)))) : null,
+      list.length ? h('div', { className: 'two' }, h('button', { id: 'ntq', type: 'button', className: 'cta', onclick: () => qk ? startQuiz(shuffle(list.map(q => q.id)).slice(0, 20), 'note') : startBread(list, true) }, `${Math.min(20, list.length)}問を解き直す`),
+        h('button', { id: 'nth', type: 'button', className: 'ghost', 'aria-pressed': String(nt.hide), onclick: () => { nt.hide = !nt.hide; nt.show = {}; render(); } }, nt.hide ? '答えをすべて出す' : '答えを隠して覚える')) : null,
+      list.length ? h('ul', { className: 'miss' }, list.slice(0, nt.n).map(x => qk ? noteQ(x, rec(x)) : noteB(x, rec(x))))
+        : h('p', { className: 'ntn' }, nt.got ? 'まだありません。解き直して、続けて2回正解すると、ここに移ります。' : N(true) ? '間違えたものは、すべて覚えました。' : qk ? `${set.g}級で間違えた問題は、まだありません。` : 'パンの種類クイズで間違えたパンは、まだありません。'),
+      list.length > nt.n ? h('button', { id: 'ntm', type: 'button', className: 'ghost', style: 'width:100%;margin-bottom:40px', onclick: () => { nt.n += 20; render(); } }, `さらに表示する(残り${list.length - nt.n}件)`) : null,
+      !qk && !list.length && !nt.got ? h('p', {}, h('button', { id: 'ntb', type: 'button', className: 'cta', onclick: () => go('bqh') }, 'パンの種類クイズに挑戦')) : null),
+  ];
+}
+const cover = (id, body) => nt.hide && !nt.show[id] ? h('button', { id: 'sh-' + id, type: 'button', className: 'ghost shw', onclick: () => { nt.show[id] = 1; render(); } }, '答えを見る') : body;
+const gotBtn = (id, r) => h('button', { id: 'gt-' + id, type: 'button', 'aria-pressed': String(got(r)), disabled: !r.k && got(r), onclick: () => { Store.add(id, 'k', r.k ? 0 : 1); render(); } }, got(r) ? '✓ 覚えた' : '覚えた印を付ける');
+function noteQ(q, r) {
+  const w = +topW(r, k => /^[1-3]$/.test(k)) || null, has = Breads.find(q.o[0]), bad = w ? Breads.find(q.o[w]).filter(b => !has.includes(b)) : [], x = lesOf(q), neg = /間違っている|正しくない/.test(q.q);
+  const bl = [...new Set([...has, ...(has.length ? [] : Breads.find(q.q))])].slice(0, 2), fig = Fig.explain(q, x, w);
+  return h('li', {}, h('p', { className: 'src' }, `${CH[q.ch - 1]}　${r.n - r.c}回間違えた`), h('p', { className: 'ntq' }, qText(q)), cover(q.id, [
+    h('p', { className: 'nta' }, h('span', {}, ansLabel(q)), h('b', {}, q.o[0])),
+    w ? h('p', { className: 'ntw' }, h('span', {}, 'あなたが選んだ答え'), q.o[w]) : null,
+    h('p', {}, q.ex), h('p', {}, q.ot),
+    bl.map(b => Breads.learn(b, neg ? '' : has.includes(b) ? '正解のパン' : '', neg ? '' : 'hit')), bad.slice(0, 1).map(b => Breads.learn(b, neg ? '' : 'あなたが選んだパン', neg ? '' : 'mis')),
+    fig.length ? h('details', { className: 'figd' }, h('summary', {}, '図で確認'), fig) : null,
+    h('div', { className: 'marks' }, gotBtn(q.id, r), x ? h('button', { type: 'button', onclick: () => go('lesson', x) }, 'テキストで確認') : null, askBtn(() => askQ(q, w)))]));
+}
+function noteB(b, r) {
+  const w = Breads.get(topW(r, k => Breads.get(k)));
+  const hint = nt.hide && !nt.show['B-' + b.k];
+  return h('li', {}, h('p', { className: 'src' }, `${r.n - r.c}回間違えた`), hint ? h('div', { className: 'bl' }, h('div', { className: 'blp' }, h('img', { src: Breads.src(b), alt: 'パンの絵', width: 480, height: 360 })), h('p', {}, 'このパンの名前と国、特徴を思い出しましょう。')) : null,
+    cover('B-' + b.k, [Breads.learn(b), w ? h('p', { className: 'src', style: 'margin-top:10px' }, '間違えて選んだパン') : null, w ? Breads.learn(w, '', 'mis') : null, h('div', { className: 'marks' }, gotBtn('B-' + b.k, r), askBtn(() => askB(b, w)))]));
+}
+// ── パンの種類クイズ ──
+const saveBq = () => { try { bq ? localStorage.setItem('pancier-bq', JSON.stringify(bq)) : localStorage.removeItem('pancier-bq'); } catch {} };
+const BS = { all: ['すべて', () => true], new: ['まだ解いていない', b => !brec(b)?.n], miss: ['間違えた', b => { const r = brec(b); return missed(r) && !got(r); }] };
+const breadList = (s = set.bs) => breadPool().filter(BS[s][1]).filter(b => !set.bt || BreadQuiz.val(b, set.bt));
+function breadEntry() {
+  const p = breadPool(), ok = p.filter(b => brec(b)?.last).length;
+  return h('div', { className: 'in zkin' }, h('button', { id: 'bqe', type: 'button', className: 'zkb', onclick: () => go('bqh') },
+    h('span', { className: 'zkp' }, ['epi', 'tigerbrot', 'pretzel', 'zopf'].map(k => h('img', { src: `img/${k}.webp`, alt: '', width: 480, height: 360 }))),
+    h('span', {}, h('b', {}, 'パンの種類クイズ'), h('small', {}, `絵・国・特徴・名前の意味で覚える。正解 ${ok} / ${p.length}種類`))));
+}
+function startBread(list, again) {
+  const items = BreadQuiz.make(list, breadPool(), { t: again ? '' : set.bt, dir: again ? '' : set.bd, n: again ? 20 : set.bn });
+  if (!items.length) return; bq = { items, i: 0, from: again ? 'note' : '' }; view = 'bq'; saveBq(); render(true);
+}
+function breadHome() {
+  const pick = o => () => { Object.assign(set, o); saveSet(); render(); }, n = breadList().length, take = set.bn ? Math.min(set.bn, n) : n;
+  const seg = (name, rows) => h('fieldset', {}, h('legend', {}, name), h('div', { className: 'seg' }, rows.map(([id, k, v, t]) => h('button', { id, type: 'button', 'aria-pressed': String(set[k] === v), onclick: pick({ [k]: v }) }, t))));
+  return [
+    h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, 'パンの種類クイズ'), h('p', { className: 'lead' }, h('span', {}, `図鑑のパン${breadPool().length}種類から出します。`), h('span', {}, '間違えたパンは、ノートに入ります。')))),
+    h('section', { className: 'in set' },
+      seg('手がかり', [['bt-', 'bt', '', 'おまかせ'], ...Object.entries(BreadQuiz.T).map(([k, t]) => ['bt-' + k, 'bt', k, t])]),
+      seg('答え方', [['bd-n', 'bd', 'n', '名前を当てる'], ['bd-r', 'bd', 'r', '名前から当てる'], ['bd-', 'bd', '', '両方']]),
+      seg('出すパン', Object.entries(BS).map(([k, [t]]) => ['bs-' + k, 'bs', k, `${t} ${breadList(k).length}`])),
+      seg('問題数', COUNTS.map(c => ['bn-' + c, 'bn', c, c ? c + '問' : '全部'])),
+      h('div', { className: 'go' }, h('button', { id: 'bgo', type: 'button', className: 'cta', disabled: !n, onclick: () => startBread(breadList()) }, n ? `${take}問を始める` : 'この条件のパンはありません'))),
+    h('p', { className: 'in' }, h('button', { id: 'bzk', type: 'button', className: 'link', onclick: () => go('zukan') }, 'パン図鑑を見る')),
+  ];
+}
+function breadAnswer(k) {
+  const it = bq.items[bq.i]; if (it.a !== null) return;
+  it.a = k; Store.add('B-' + it.k, 'a', k === it.k ? 1 : 0, undefined, k === it.k ? undefined : k); saveBq(); render();
+  const e = $('.exp'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+}
+function breadNext() { bq.i++; if (bq.i >= bq.items.length) view = 'bres'; saveBq(); render(true); }
+function breadQuit() { const f = bq?.from; bq = null; saveBq(); go(f || 'bqh'); }
+function breadView() {
+  const it = bq.items[bq.i], b = Breads.get(it.k), open = it.a !== null, good = it.a === it.k, w = open && !good ? Breads.get(it.a) : null, pic = it.t === 'pic';
+  return h('div', { className: 'in narrow' },
+    h('div', { className: 'qhead' }, h('span', {}, `${bq.i + 1} / ${bq.items.length}問　手がかり: ${BreadQuiz.T[it.t]}`), h('button', { id: 'bquit', type: 'button', onclick: breadQuit }, 'やめる')),
+    h('div', { className: 'prog' }, h('i', { style: `width:${100 * (bq.i + (open ? 1 : 0)) / bq.items.length}%` })),
+    h('h1', { className: 'q' }, BreadQuiz.ask(b, it)),
+    pic && !it.r ? h('img', { className: 'bqp', src: Breads.src(b), alt: 'パンの絵', width: 480, height: 360 }) : null,
+    h('ol', { className: 'opts' + (pic && it.r ? ' pics' : '') }, it.o.map((k, i) => { const x = Breads.get(k), cls = !open ? '' : k === it.k ? 'ok' : k === it.a ? 'ng' : '';
+      return h('li', {}, h('button', { id: 'b' + i, type: 'button', className: cls, disabled: open, onclick: () => breadAnswer(k) },
+        h('span', { className: 'no' }, String(i + 1)), pic && it.r ? h('span', {}, h('img', { src: Breads.src(x), alt: `${i + 1}番の絵`, width: 480, height: 360 }), open ? x.n : null) : h('span', {}, BreadQuiz.opt(x, it)), h('em', {}, cls === 'ok' ? '正解' : cls === 'ng' ? 'あなたの回答' : '')));
+    })),
+    open ? h('section', { className: 'exp', tabIndex: -1 }, h('h2', { className: good ? 'y' : 'n' }, good ? '正解です' : it.r && it.t !== 'c' ? `不正解です。${b.n}は、次のとおりです` : `不正解です。正解は「${BreadQuiz.opt(b, it)}」`),
+      Breads.learn(b, w ? '正解のパン' : '', 'hit'), w ? Breads.learn(w, 'あなたが選んだパン', 'mis') : null,
+      b.l.map(i => LA.find(l => l.id === i)).filter(l => l && (l.grade === set.g || b.l.length === 1)).slice(0, 1).map(l => h('p', {}, h('button', { type: 'button', className: 'link', onclick: () => go('lesson', l) }, `テキストで確認: ${l.t}`))),
+      h('p', {}, askBtn(() => askB(b, w))), w ? h('p', { className: 'note' }, 'このパンを、間違いノートに入れました。') : null,
+      h('button', { id: 'bnext', type: 'button', className: 'cta', onclick: breadNext }, bq.i + 1 < bq.items.length ? '次の問題へ' : '結果を見る')) : null);
+}
+function breadResult() {
+  const n = bq.items.length, miss = bq.items.filter(i => i.a !== i.k), bs = miss.map(i => Breads.get(i.k));
+  return [
+    h('section', { className: 'score' }, h('div', { className: 'in' }, h('h1', {}, h('b', {}, String(n - miss.length)), ` / ${n}問 正解`))),
+    h('div', { className: 'in narrow' }, h('div', { className: 'two' },
+      miss.length ? h('button', { id: 'bagain', type: 'button', className: 'cta', onclick: () => { const f = bq.from; startBread(bs, true); bq.from = f; saveBq(); } }, `間違えた${miss.length}種類を解き直す`) : null,
+      h('button', { id: 'bback', type: 'button', className: miss.length ? 'ghost' : 'cta', onclick: breadQuit }, bq.from ? 'ノートに戻る' : 'パンの種類クイズに戻る')),
+      miss.length ? [h('h2', {}, '間違えたパン'), h('ul', { className: 'miss' }, miss.map(i => h('li', {}, Breads.learn(Breads.get(i.k)))))] : h('p', {}, '全問正解です。')),
   ];
 }
 // ── 模擬試験と分析 ──
@@ -271,7 +401,7 @@ function finishExam() {
   const g = exam.g || 3, r = { ...Stats.grade(exam, Object.fromEntries(exPool(g).map(q => [q.id, q])), Date.now()), g, k2: exam.k2 || '' };
   if (set.g !== g) useGrade(g);
   Store.add(exam.id, 'e', r, exam.id);
-  for (const it of exam.items) if (it.a !== null) Store.add(it.id, 'a', it.a === 0 ? 1 : 0, exam.id + it.id);  // 復習にも反映する
+  for (const it of exam.items) if (it.a !== null) Store.add(it.id, 'a', it.a === 0 ? 1 : 0, exam.id + it.id, it.a || undefined);  // 復習にも反映する
   res = exam.id; exam = null; ask = ''; saveExam(); go('eres');
 }
 setInterval(() => {
@@ -381,7 +511,7 @@ function render(top) {
   if (view === 'eres' && !Store.get(res)?.x) view = 'stat';
   if (view === 'exam' && !exam) view = 'stat';
   const id = document.activeElement?.id, open = [...app.querySelectorAll('details')].map(d => d.open);
-  app.replaceChildren(...[view === 'exam' ? examView() : view === 'eres' ? examResult() : view === 'stat' ? statView() : view === 'zukan' ? zukanView() : view === 'text' ? textView() : view === 'lesson' ? lessonView() : view === 'quiz' ? quizView() : view === 'result' ? resultView() : home()].flat());
+  app.replaceChildren(...[view === 'exam' ? examView() : view === 'eres' ? examResult() : view === 'stat' ? statView() : view === 'zukan' ? zukanView() : view === 'note' ? noteView() : view === 'bqh' ? breadHome() : view === 'bq' ? breadView() : view === 'bres' ? breadResult() : view === 'text' ? textView() : view === 'lesson' ? lessonView() : view === 'quiz' ? quizView() : view === 'result' ? resultView() : home()].flat());
   nav();
   if (top) { scrollTo(0, 0); app.focus({ preventScroll: true }); return; }
   app.querySelectorAll('details').forEach((d, i) => { if (open.length === app.querySelectorAll('details').length) d.open = open[i]; });
@@ -394,7 +524,13 @@ addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' && exam.i) move(exam.i - 1);
     return;
   }
-  if (view !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (view === 'bq' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !document.querySelector('dialog[open]')) {
+    const it = bq.items[bq.i];
+    if (it.a === null && /^[1-4]$/.test(e.key)) breadAnswer(it.o[e.key - 1]);
+    else if (it.a !== null && e.key === 'Enter' && !['BUTTON', 'A'].includes(document.activeElement?.tagName)) breadNext();
+    return;
+  }
+  if (view !== 'quiz' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const it = quiz.items[quiz.i];
   if (it.a === null && /^[1-4]$/.test(e.key)) answer(+e.key - 1);
   else if (it.a !== null && e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'A') next();
@@ -406,7 +542,7 @@ async function boot(hot) {
     const [d, l] = await Promise.all(['questions.json', 'lessons.json'].map(async f => window.loadData ? loadData(f) : (await fetch(f)).json()));
     LA = l; QA = d.questions; CHS = d.chapters; MK = d.mocks || {}; byId = Object.fromEntries(QA.map(q => [q.id, q]));
     const br = await (window.loadData ? loadData('breads.json') : fetch('breads.json').then(r => r.json())).catch(() => []);   // 絵がなくても学習は続けられる
-    Breads.init(br, h, { lesson: id => LA.find(x => x.id === id), go: x => go('lesson', x) }); useGrade(set.g === 2 ? 2 : 3);
+    Breads.init(br, h, { lesson: id => LA.find(x => x.id === id), go: x => go('lesson', x), ask: askB }); Ask.init(h); useGrade(set.g === 2 ? 2 : 3);
   } catch (e) { if (e?.gate) return e.gate(app, h); app.replaceChildren(h('p', { className: 'in load' }, '問題を読み込めませんでした。ページを開き直してください。')); return; }
   let z = hot?.quiz; if (!z) try { z = JSON.parse(localStorage.getItem('pancier-quiz')); } catch {}
   if (valid(z)) { quiz = z; view = z.i < z.items.length ? 'quiz' : 'result'; }
@@ -414,9 +550,11 @@ async function boot(hot) {
   if (x?.end && valid(x)) { exam = x; view = 'exam'; if (!left()) finishExam(); }
   pp = hot?.pp || {}; if (hot?.res && !exam) { res = hot.res; view = 'eres'; }
   if (hot?.les && (les = LA.find(x => x.id === hot.les))) { useGrade(les.grade); view = 'lesson'; }
+  let y = hot?.bq; if (!y) try { y = JSON.parse(localStorage.getItem('pancier-bq')); } catch {}
+  if (y && Array.isArray(y.items) && y.items.length && y.i <= y.items.length && y.items.every(i => Breads.get(i.k) && BreadQuiz.T[i.t] && i.o?.length === 4 && i.o.every(Breads.get))) { bq = y; if (hot?.bv && ['home', 'result'].includes(view)) view = hot.bv; else if (y.i < y.items.length && ['home', 'result'].includes(view)) view = 'bq'; }
   render();
-  Store.start(() => { if (['home', 'text', 'lesson', 'stat'].includes(view) && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) render(); }, t => { $('#sync').textContent = t; });
+  Store.start(() => { if (['home', 'text', 'lesson', 'stat', 'note', 'bqh'].includes(view) && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) render(); }, t => { $('#sync').textContent = t; });
 }
-window.claude?.hot?.snapshot?.(() => ({ quiz, les: view === 'lesson' ? les.id : null, exam, pp, res: view === 'eres' ? res : null }));
+window.claude?.hot?.snapshot?.(() => ({ quiz, les: view === 'lesson' ? les.id : null, exam, pp, bq, bv: ['bq', 'bres', 'bqh', 'note'].includes(view) ? view : null, res: view === 'eres' ? res : null }));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
 }
