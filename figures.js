@@ -82,5 +82,9 @@ function explain(q, x, a) {
   }
   return out;
 }
-window.Fig = { init: (a, b) => { h = a; s = b; }, lesson, explain };
+// 読み物の図
+const mini = m => m.k === 'chain' ? h('figure', { className: 'fg' }, h('figcaption', {}, h('h3', {}, '流れで見る')), h('ol', { className: 'ch' }, m.r.map(r => h('li', { className: r[1] ? 'hit' : '' }, r[0]))))
+  : m.k === 'pair' ? h('figure', { className: 'fg' }, h('figcaption', {}, h('h3', {}, '見比べて覚える')), h('div', { className: 'cd', style: `--n:${Math.min(3, m.r.length)}` }, m.r.map(r => h('div', { className: r[2] ? 'hit' : '' }, h('b', {}, r[0]), h('p', {}, r[1])))))
+  : draw({ t: m.k === 'time' ? '年表で見る' : m.t, k: m.k, r: m.r, x: m.x });
+window.Fig = { mini, init: (a, b) => { h = a; s = b; }, lesson, explain };
 }

@@ -7,7 +7,7 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
 };
 const COUNTS = [10, 20, 0], CAPS = [10, 20, 30, 0];
-let QA = [], LA = [], CHS = {}, MK = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {}, zk = '', bq = null, nt = { got: false, kind: 'q', ch: 0, hide: false, show: {}, n: 20 };
+let QA = [], LA = [], CHS = {}, MK = {}, Q = [], L = [], byId = {}, CH = [], view = 'home', quiz = null, les = null, exam = null, res = null, ask = '', pp = {}, zk = '', bq = null, sn = -1, nw = { tab: '', kind: '' }, nt = { got: false, kind: 'q', ch: 0, hide: false, show: {}, n: 20 };
 let set = { ch: [1, 2, 3, 4, 5, 6, 7], n: 10, scope: 'all', cap: 20, g: 3, bt: '', bd: 'n', bs: 'all', bn: 10 };
 try { set = { ...set, ...JSON.parse(localStorage.getItem('pancier-set')) }; } catch {}
 const saveSet = () => { try { localStorage.setItem('pancier-set', JSON.stringify(set)); } catch {} };
@@ -42,11 +42,11 @@ function nav() {
   paint();
   if (view === 'exam') { $('#grade').replaceChildren(h('b', {}, `${exam.g || 3}級`)); return $('#nav').replaceChildren(); }
   $('#grade').replaceChildren(...[3, 2].map(g => h('button', { id: 'gr' + g, type: 'button', 'aria-pressed': String(set.g === g), onclick: () => {
-    if (set.g === g) return; useGrade(g); go(['zukan', 'note'].includes(view) ? view : view === 'lesson' || view === 'text' ? 'text' : view === 'eres' || view === 'stat' ? 'stat' : 'home'); } }, g + '級')));
-  const text = ['text', 'lesson', 'zukan'].includes(view), st = view === 'stat' || view === 'eres', nb = view === 'note', qz = !text && !st && !nb, bon = bq && bq.i < bq.items.length, on = quiz && quiz.i < quiz.items.length;
+    if (set.g === g) return; useGrade(g); go(['zukan', 'note', 'news', 'story'].includes(view) ? view : view === 'lesson' || view === 'text' ? 'text' : view === 'eres' || view === 'stat' ? 'stat' : 'home'); } }, g + '級')));
+  const text = ['text', 'lesson', 'zukan', 'news', 'story'].includes(view), nn = newsN('new'), st = view === 'stat' || view === 'eres', nb = view === 'note', qz = !text && !st && !nb, bon = bq && bq.i < bq.items.length, on = quiz && quiz.i < quiz.items.length;
   $('#nav').replaceChildren(
     h('button', { id: 'nv-q', type: 'button', 'aria-current': qz ? 'page' : 'false', onclick: () => go(on ? 'quiz' : bon ? 'bq' : 'home') }, Icon('bagel', '', qz), 'クイズ'),
-    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('melon', '', text), 'テキスト'),
+    h('button', { id: 'nv-t', type: 'button', 'aria-current': text ? 'page' : 'false', onclick: () => go('text') }, Icon('melon', '', text), 'テキスト', nn ? h('i', { className: 'bdg', 'aria-label': `新しい読み物${nn}本` }, String(nn)) : null),
     h('button', { id: 'nv-n', type: 'button', 'aria-current': nb ? 'page' : 'false', onclick: () => go('note') }, Icon('pretzel', '', nb), 'ノート'),
     h('button', { id: 'nv-s', type: 'button', 'aria-current': st ? 'page' : 'false', onclick: () => go('stat') }, Icon('curry', '', st), '模試・分析'));
 }
@@ -56,6 +56,7 @@ function textView() {
     h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, 'テキストで学ぶ'),
       h('p', { className: 'lead' }, `公式テキスト${set.g}級の目次に合わせた${L.length}節です。${read}節を読み終えました。`),
       first ? h('button', { id: 'cont', type: 'button', className: 'cta', onclick: () => go('lesson', first) }, `${read ? '続き' : '最初'}から読む: ${first.t}`) : null)),
+    Stories.total() ? h('div', { className: 'in zkin' }, h('button', { id: 'nwt', type: 'button', className: 'nwl', onclick: () => go('news') }, h('b', {}, 'パンの読み物'), h('small', {}, `毎日9時、12時、18時に届きます。新着${newsN('new')}本、未読${newsN('un')}本`))) : null,
     Breads.all().length ? h('div', { className: 'in zkin' }, h('button', { id: 'zk', type: 'button', onclick: () => go('zukan') },
       h('span', { className: 'zkp' }, ['croissant', 'pretzel', 'kaiser', 'melonpan'].map(k => h('img', { src: `img/${k}.webp`, alt: '', width: 480, height: 360 }))),
       h('span', {}, h('b', {}, 'パン図鑑'), h('small', {}, `${Breads.all().length}種類のパンを絵で見る`)))) : null,
@@ -152,6 +153,7 @@ function home() {
   const btn = (id, on, label, f, dis) => h('button', { id, type: 'button', 'aria-pressed': String(on), disabled: !!dis, onclick: pick(f) }, label);
   return [
     reviewBox(),
+    newsBox(),
     h('section', { className: 'top' }, h('div', { className: 'in' },
       h('h1', {}, 'どの章を解きますか'),
       h('p', { className: 'lead' }, h('span', {}, '正解した分だけ、パンに焼き色が付きます。'), days > 0 ? h('span', {}, `第34回試験(3月7日)まで、あと${days}日です。`) : null),
@@ -313,6 +315,51 @@ function noteB(b, r) {
   return h('li', {}, h('p', { className: 'src' }, `${r.n - r.c}回間違えた`), hint ? h('div', { className: 'bl' }, h('div', { className: 'blp' }, h('img', { src: Breads.src(b), alt: 'パンの絵', width: 480, height: 360 })), h('p', {}, 'このパンの名前と国、特徴を思い出しましょう。')) : null,
     cover('B-' + b.k, [Breads.learn(b), w ? h('p', { className: 'src', style: 'margin-top:10px' }, '間違えて選んだパン') : null, w ? Breads.learn(w, '', 'mis') : null, h('div', { className: 'marks' }, gotBtn('B-' + b.k, r), askBtn(() => askB(b, w)))]));
 }
+// ── 読み物 ──
+const ST = { new: '新着', un: '未読', read: '既読' };
+const srec = n => Store.get(Stories.id(n)), sst = n => Stories.state(n, srec(n));
+const newsAll = () => Array.from({ length: Stories.count() }, (_, i) => Stories.count() - 1 - i);
+const newsN = t => newsAll().filter(n => sst(n) === t).length;
+function openStory(n) { sn = n; if (!srec(n)?.r) Store.add(Stories.id(n), 'r', 1); go('story'); }
+const laterBtn = (n, id) => { const on = !!srec(n)?.l; return h('button', { id, type: 'button', className: 'ltr', 'aria-pressed': String(on), onclick: () => { Store.add(Stories.id(n), 'l', on ? 0 : 1); render(); } }, on ? '✓ あとで読む' : 'あとで読む'); };
+const thumb = x => x.br.length ? h('img', { src: `img/${x.br[0]}.webp`, alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { className: 'nph' }, Icon('loaf'));
+const sTag = n => h('em', { className: 'stg ' + sst(n) }, ST[sst(n)]);
+const newsItem = (n, later = true) => { const x = Stories.get(n); return h('li', {}, h('button', { id: 'st' + n, type: 'button', className: 'nwi', onclick: () => openStory(n) }, thumb(x), h('span', {}, h('small', {}, sTag(n), ` ${Stories.when(n)}　${x.k}${x.again ? '　おさらい' : ''}`), h('b', {}, x.t))), later ? laterBtn(n, 'lt' + n) : null); };
+function newsBox() {
+  const d = Stories.today(), c = Stories.count(); if (!d.length) return Stories.count() ? h('section', { className: 'in nwb' }, h('button', { id: 'nwa', type: 'button', className: 'link', onclick: () => go('news') }, 'パンの読み物の一覧')) : null;
+  return h('section', { className: 'in nwb', 'aria-labelledby': 'nwh' }, h('h2', { id: 'nwh' }, Icon('melon'), '今日の読み物'),
+    h('ul', { className: 'nws' }, d.map(n => n < c ? newsItem(n, false) : h('li', { className: 'nwx' }, `${[9, 12, 18][n % 3]}時に届きます`))),
+    h('button', { id: 'nwa', type: 'button', className: 'link', onclick: () => go('news') }, `一覧を見る(新着${newsN('new')}、未読${newsN('un')}、あとで読む${newsAll().filter(n => srec(n)?.l).length})`));
+}
+function newsView() {
+  const all = newsAll().filter(n => !nw.kind || Stories.get(n).k === nw.kind), is = { new: n => sst(n) === 'new', un: n => sst(n) === 'un', later: n => !!srec(n)?.l, read: n => sst(n) === 'read', all: () => true };
+  const tab = nw.tab || (all.some(is.new) ? 'new' : all.some(is.un) ? 'un' : 'all'), list = all.filter(is[tab]), left = Stories.total() - Stories.count();
+  const seg = (k, rows, cur) => h('div', { className: 'seg' }, rows.map(([v, t]) => h('button', { id: `nw-${k}-${v}`, type: 'button', 'aria-pressed': String(cur === v), onclick: () => { nw[k] = v; if (k === 'kind') nw.tab = ''; render(); } }, t)));
+  return [
+    h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, 'パンの読み物'), h('p', { className: 'lead' }, h('span', {}, '毎日9時、12時、18時に1本ずつ届きます。'), h('span', {}, '届いて24時間は「新着」、その後は「未読」です。')),
+      seg('kind', [['', 'すべて'], ['パン', 'パン'], ['国', '国'], ['歴史', '歴史'], ['文化', '文化']], nw.kind))),
+    h('div', { className: 'in narrow nt' }, seg('tab', [['new', '新着'], ['un', '未読'], ['later', 'あとで読む'], ['read', '既読'], ['all', 'すべて']].map(([v, t]) => [v, `${t} ${all.filter(is[v]).length}`]), tab),
+      list.length ? h('ul', { className: 'nwf' }, list.slice(0, 60).map(n => newsItem(n))) : h('p', { className: 'ntn' }, { new: '新着はありません。次の時刻に届きます。', un: '未読はありません。', later: 'あとで読みたいものに印を付けると、ここに並びます。', read: '読んだものが、ここに並びます。', all: 'まだ届いていません。' }[tab]),
+      h('p', { className: 'note' }, left ? `試験の前日まで、あと${left}本届きます。` : '配信は終わりました。いつでも読み直せます。')),
+  ];
+}
+function storyView() {
+  const n = sn, x = Stories.get(n), br = x.br.map(Breads.get).filter(Boolean), ls = x.l.map(i => LA.find(l => l.id === i)).filter(Boolean), all = newsAll(), next = all.filter(i => sst(i) !== 'read').at(-1);
+  const mapBox = h('div', { className: 'mpb' });
+  if (x.m) Stories.load(() => window.loadData ? loadData('map.json') : fetch('map.json').then(r => r.json())).then(() => mapBox.replaceChildren(Stories.draw(x.m))).catch(() => mapBox.remove());
+  const quiz = () => { const o = breadPool(), pool = [...new Set([...o, ...br])], items = [...BreadQuiz.make(br, pool, { t: 'pic', dir: 'n' }), ...BreadQuiz.make(br, pool, {})]; if (!items.length) return; bq = { items, i: 0, from: 'story' }; view = 'bq'; saveBq(); render(true); };
+  return h('article', { className: 'in narrow les sty' },
+    h('div', { className: 'qhead' }, h('span', {}, `${Stories.when(n)}　${x.k}${x.again ? '　おさらい' : ''}`), h('button', { id: 'stb', type: 'button', onclick: () => go('news') }, '一覧に戻る')),
+    h('h1', {}, x.t),
+    br.length ? h('div', { className: 'sth n' + Math.min(4, br.length) }, br.slice(0, 4).map(b => h('figure', {}, h('img', { src: Breads.src(b), alt: b.n + 'のイラスト', width: 480, height: 360 }), h('figcaption', {}, b.n)))) : null,
+    h('p', {}, x.b[0]), x.m ? mapBox : null, x.b.slice(1).map(p => h('p', {}, p)), Fig.mini(x.f),
+    h('section', { className: 'pts' }, h('h2', {}, Icon('loaf'), 'ここだけ覚える'), h('p', { style: 'margin:0;font-weight:700' }, x.pt)),
+    br.length ? [h('h2', {}, Icon('croissant'), 'パンのカード'), ...br.map(b => Breads.learn(b)), h('p', { className: 'note' }, '絵を押すと、大きな絵と、本物の写真を探すリンクが出ます。'),
+      h('button', { id: 'stq', type: 'button', className: 'cta', onclick: quiz }, `クイズで確かめる(${br.length * 2}問)`)] : null,
+    h('div', { className: 'marks' }, laterBtn(n, 'stl'), h('button', { id: 'stu', type: 'button', onclick: () => { Store.add(x.id, 'r', 0); go('news'); } }, '未読に戻す'), askBtn(() => Ask.open({ title: x.t, chips: ['もう少しくわしく教えて', '覚え方のコツを教えて', '試験ではどう問われる?'], data: `${x.t}\n${x.b.join('\n')}\n覚える点: ${x.pt}\n${br.map(Breads.text).join('\n')}\n\n${ls.map(ltext).join('\n\n')}` }))),
+    ls.map(l => h('p', {}, h('button', { type: 'button', className: 'link', onclick: () => go('lesson', l) }, `テキストで確認: ${l.grade}級 ${l.t}`))),
+    next !== undefined && next !== n ? h('button', { id: 'stn', type: 'button', className: 'ghost stn', onclick: () => openStory(next) }, `次の未読: ${Stories.get(next).t}`) : null);
+}
 // ── パンの種類クイズ ──
 const saveBq = () => { try { bq ? localStorage.setItem('pancier-bq', JSON.stringify(bq)) : localStorage.removeItem('pancier-bq'); } catch {} };
 const BS = { all: ['すべて', () => true], new: ['まだ解いていない', b => !brec(b)?.n], miss: ['間違えた', b => { const r = brec(b); return missed(r) && !got(r); }] };
@@ -347,7 +394,7 @@ function breadAnswer(k) {
   const e = $('.exp'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', behavior: 'auto' });
 }
 function breadNext() { bq.i++; if (bq.i >= bq.items.length) view = 'bres'; saveBq(); render(true); }
-function breadQuit() { const f = bq?.from; bq = null; saveBq(); go(f || 'bqh'); }
+function breadQuit() { const f = bq?.from; bq = null; saveBq(); go(f === 'story' && sn < 0 ? 'news' : f || 'bqh'); }
 function breadView() {
   const it = bq.items[bq.i], b = Breads.get(it.k), open = it.a !== null, good = it.a === it.k, w = open && !good ? Breads.get(it.a) : null, pic = it.t === 'pic';
   return h('div', { className: 'in narrow' },
@@ -371,7 +418,7 @@ function breadResult() {
     h('section', { className: 'score' }, h('div', { className: 'in' }, h('h1', {}, h('b', {}, String(n - miss.length)), ` / ${n}問 正解`))),
     h('div', { className: 'in narrow' }, h('div', { className: 'two' },
       miss.length ? h('button', { id: 'bagain', type: 'button', className: 'cta', onclick: () => { const f = bq.from; startBread(bs, true); bq.from = f; saveBq(); } }, `間違えた${miss.length}種類を解き直す`) : null,
-      h('button', { id: 'bback', type: 'button', className: miss.length ? 'ghost' : 'cta', onclick: breadQuit }, bq.from ? 'ノートに戻る' : 'パンの種類クイズに戻る')),
+      h('button', { id: 'bback', type: 'button', className: miss.length ? 'ghost' : 'cta', onclick: breadQuit }, bq.from === 'story' ? '読み物に戻る' : bq.from ? 'ノートに戻る' : 'パンの種類クイズに戻る')),
       miss.length ? [h('h2', {}, '間違えたパン'), h('ul', { className: 'miss' }, miss.map(i => h('li', {}, Breads.learn(Breads.get(i.k)))))] : h('p', {}, '全問正解です。')),
   ];
 }
@@ -511,7 +558,7 @@ function render(top) {
   if (view === 'eres' && !Store.get(res)?.x) view = 'stat';
   if (view === 'exam' && !exam) view = 'stat';
   const id = document.activeElement?.id, open = [...app.querySelectorAll('details')].map(d => d.open);
-  app.replaceChildren(...[view === 'exam' ? examView() : view === 'eres' ? examResult() : view === 'stat' ? statView() : view === 'zukan' ? zukanView() : view === 'note' ? noteView() : view === 'bqh' ? breadHome() : view === 'bq' ? breadView() : view === 'bres' ? breadResult() : view === 'text' ? textView() : view === 'lesson' ? lessonView() : view === 'quiz' ? quizView() : view === 'result' ? resultView() : home()].flat());
+  app.replaceChildren(...[view === 'exam' ? examView() : view === 'eres' ? examResult() : view === 'stat' ? statView() : view === 'zukan' ? zukanView() : view === 'note' ? noteView() : view === 'news' ? newsView() : view === 'story' ? storyView() : view === 'bqh' ? breadHome() : view === 'bq' ? breadView() : view === 'bres' ? breadResult() : view === 'text' ? textView() : view === 'lesson' ? lessonView() : view === 'quiz' ? quizView() : view === 'result' ? resultView() : home()].flat());
   nav();
   if (top) { scrollTo(0, 0); app.focus({ preventScroll: true }); return; }
   app.querySelectorAll('details').forEach((d, i) => { if (open.length === app.querySelectorAll('details').length) d.open = open[i]; });
@@ -535,13 +582,14 @@ addEventListener('keydown', e => {
   if (it.a === null && /^[1-4]$/.test(e.key)) answer(+e.key - 1);
   else if (it.a !== null && e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'A') next();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'text', 'stat'].includes(view) && Q.length) render(); }); // 日付が変わっていれば復習を出し直す
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'text', 'stat', 'news'].includes(view) && Q.length) render(); }); // 日付が変わっていれば復習を出し直す
 const valid = z => z && Array.isArray(z.items) && z.items.length && z.items.every(x => byId[x.id] && x.ord?.length === 4) && z.i <= z.items.length;
 async function boot(hot) {
   try {
     const [d, l] = await Promise.all(['questions.json', 'lessons.json'].map(async f => window.loadData ? loadData(f) : (await fetch(f)).json()));
     LA = l; QA = d.questions; CHS = d.chapters; MK = d.mocks || {}; byId = Object.fromEntries(QA.map(q => [q.id, q]));
     const br = await (window.loadData ? loadData('breads.json') : fetch('breads.json').then(r => r.json())).catch(() => []);   // 絵がなくても学習は続けられる
+    const ss = await (window.loadData ? loadData('stories.json') : fetch('stories.json').then(r => r.json())).catch(() => []); Stories.init(ss, h, s);
     Breads.init(br, h, { lesson: id => LA.find(x => x.id === id), go: x => go('lesson', x), ask: askB }); Ask.init(h); useGrade(set.g === 2 ? 2 : 3);
   } catch (e) { if (e?.gate) return e.gate(app, h); app.replaceChildren(h('p', { className: 'in load' }, '問題を読み込めませんでした。ページを開き直してください。')); return; }
   let z = hot?.quiz; if (!z) try { z = JSON.parse(localStorage.getItem('pancier-quiz')); } catch {}
@@ -552,9 +600,11 @@ async function boot(hot) {
   if (hot?.les && (les = LA.find(x => x.id === hot.les))) { useGrade(les.grade); view = 'lesson'; }
   let y = hot?.bq; if (!y) try { y = JSON.parse(localStorage.getItem('pancier-bq')); } catch {}
   if (y && Array.isArray(y.items) && y.items.length && y.i <= y.items.length && y.items.every(i => Breads.get(i.k) && BreadQuiz.T[i.t] && i.o?.length === 4 && i.o.every(Breads.get))) { bq = y; if (hot?.bv && ['home', 'result'].includes(view)) view = hot.bv; else if (y.i < y.items.length && ['home', 'result'].includes(view)) view = 'bq'; }
+  if (['news', 'story'].includes(hot?.bv) && view === 'home') { sn = hot.sn ?? -1; view = hot.bv === 'story' && (sn < 0 || sn >= Stories.count()) ? 'news' : hot.bv; }
   render();
-  Store.start(() => { if (['home', 'text', 'lesson', 'stat', 'note', 'bqh'].includes(view) && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) render(); }, t => { $('#sync').textContent = t; });
+  let seen = Stories.count(); setInterval(() => { if (Stories.count() !== seen) { seen = Stories.count(); ['home', 'text', 'news'].includes(view) && !document.querySelector('dialog[open]') ? render() : view !== 'exam' && nav(); } }, 20000);   // 時刻になったら新着を出す
+  Store.start(() => { if (['home', 'text', 'lesson', 'stat', 'note', 'bqh', 'news'].includes(view) && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) render(); }, t => { $('#sync').textContent = t; });
 }
-window.claude?.hot?.snapshot?.(() => ({ quiz, les: view === 'lesson' ? les.id : null, exam, pp, bq, bv: ['bq', 'bres', 'bqh', 'note'].includes(view) ? view : null, res: view === 'eres' ? res : null }));
+window.claude?.hot?.snapshot?.(() => ({ quiz, les: view === 'lesson' ? les.id : null, exam, pp, bq, bv: ['bq', 'bres', 'bqh', 'note', 'news', 'story'].includes(view) ? view : null, sn, res: view === 'eres' ? res : null }));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
 }

@@ -28,6 +28,7 @@ const Store = (() => {
     }
     if (ev.k === 'r') r.r = ev.v ? 1 : 0;   // テキストの節を読んだ(番号は L3-章-節)
     if (ev.k === 'k') r.k = ev.v ? 1 : 0;   // 間違いノートで「覚えた」を付けた。また間違えると外れる
+    if (ev.k === 'l') r.l = ev.v ? 1 : 0;   // 読み物の「あとで読む」(番号は S-001 から)
     if (ev.k === 'f') r.f = ev.v ? 1 : 0;   // 要確認
     r.ids = [...(r.ids || []), ev.id].slice(-20);
     return r;
@@ -66,9 +67,9 @@ const Store = (() => {
     const kind = { E: r => nums(r.ch) && Array.isArray(r.x) && Number.isFinite(r.ok) && Number.isFinite(r.n), P: r => nums(r.ch), C: r => nums(r.dist) };
     let n = 0;
     for (const [q, r] of Object.entries(d.recs)) {
-      if (!/^([23]-[1-7]-\d{2,3}|L[23]-\d+-\d+|[EP]-\d+|C-[23]|B-[A-Za-z]{1,24})$/.test(q) || !ok(r) || !(r.del || !kind[q[0]] || kind[q[0]](r))) continue;
+      if (!/^([23]-[1-7]-\d{2,3}|L[23]-\d+-\d+|[EP]-\d+|C-[23]|B-[A-Za-z]{1,24}|S-\d{3})$/.test(q) || !ok(r) || !(r.del || !kind[q[0]] || kind[q[0]](r))) continue;
       const cur = get(q);
-      if (cur && (cur.t || 0) >= (r.t || 0) && !(r.r && !cur.r)) continue;
+      if (cur && (cur.t || 0) >= (r.t || 0) && !(r.r && !cur.r) && !(r.l && !cur.l)) continue;
       const { ids, ...v } = r;
       pend.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), q, k: 'e', v, t: Date.now() }); n++;
     }
