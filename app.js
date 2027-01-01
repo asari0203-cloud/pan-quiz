@@ -355,7 +355,7 @@ function storyView() {
     x.sc ? Scene.draw({ ...x.sc, r: x.sc.r?.map(([t, k, b, m]) => [t, k, b ? `img/${b}.webp` : null, m]) }) : br.length ? h('div', { className: 'sth n' + Math.min(4, br.length) }, br.slice(0, 4).map(b => h('figure', {}, h('img', { src: Breads.src(b), alt: b.n + 'のイラスト', width: 480, height: 360 }), h('figcaption', {}, b.n)))) : null,
     h('p', {}, x.b[0]), x.m ? mapBox : null, ...x.b.slice(1).map(p => h('p', {}, p)), x.f ? Fig.mini(x.f) : null,
     x.w ? h('section', { className: 'web' }, h('h2', {}, 'ネットで広げる'), h('p', {}, x.w), h('p', { className: 'note' }, x.u.length ? ['2027年1月1日に調べました。試験の範囲の外の話も含みます。参考: ', ...x.u.flatMap(([t, u], i) => [i ? '、' : '', h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t)])] : '2級のテキストの内容と、組み合わせの考え方をもとにしています。'),
-      h('button', { id: 'stw', type: 'button', className: 'akb', onclick: () => askS(true) }, '最新の情報をAIで調べる')) : null,
+      h('button', { id: 'stw', type: 'button', className: 'akb', onclick: () => askS(true) }, '最新の情報をAIで調べる')) : h('p', {}, h('button', { id: 'stw', type: 'button', className: 'akb', onclick: () => askS(true) }, '最新の情報をAIで調べる')),
     h('section', { className: 'pts' }, h('h2', {}, Icon('loaf'), 'ここだけ覚える'), h('p', { style: 'margin:0;font-weight:700' }, x.pt)),
     br.length ? [h('h2', {}, Icon('croissant'), 'パンのカード'), ...br.map(b => Breads.learn(b)), h('p', { className: 'note' }, '絵を押すと、大きな絵と、本物の写真を探すリンクが出ます。'),
       h('button', { id: 'stq', type: 'button', className: 'cta', onclick: quiz }, `クイズで確かめる(${br.length * 2}問)`)] : null,
