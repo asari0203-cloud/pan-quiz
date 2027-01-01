@@ -1,13 +1,14 @@
 // 読み物の配信。毎日9時、12時、18時(日本時間)に1本ずつ届く。通信はせず、時刻から計算する
-// 番号 n は届いた順(0から)。記録の番号は S-001 から。最後の22日は、最初の22日分をおさらいとしてもう一度届ける
+// 番号 n は届いた順(0から)。記録の番号は S-001 から。何番目にどれを届けるかは stories.json の q で決める
 const Stories = (() => {
-  const START = Date.parse('2027-01-01T00:00:00+09:00'), DAYS = 65, HOURS = [9, 12, 18], DAY = 864e5, HOUR = 36e5;
-  let list = [], map = null, h, s;
-  const init = (l, el, sv) => { list = l; h = el; s = sv; };
-  const total = () => list.length ? DAYS * 3 : 0;
+  let START = Date.parse('2027-01-01T00:00:00+09:00');   // 試験用ページでは、stories.json の ahead(日数)だけ早く届ける
+  const DAYS = 65, HOURS = [9, 12, 18], DAY = 864e5, HOUR = 36e5;
+  let list = [], order = [], map = null, h, s;
+  const init = (d, el, sv) => { list = d?.s || []; order = d?.q || []; START -= (d?.ahead || 0) * DAY; h = el; s = sv; };
+  const total = () => order.length;
   const at = n => START + Math.floor(n / 3) * DAY + HOURS[n % 3] * HOUR;
   const id = n => 'S-' + String(n + 1).padStart(3, '0');
-  const get = n => { const again = n >= list.length; return { ...list[n % list.length], n, id: id(n), at: at(n), again }; };
+  const get = n => { const [i, again] = order[n]; return { ...list[i], n, id: id(n), at: at(n), again: !!again }; };
   // 届いた本数
   const count = (now = Date.now()) => { let n = Math.max(0, Math.floor((now - START) / DAY)) * 3; while (n < total() && at(n) <= now) n++; return Math.min(n, total()); };
   const state = (n, rec, now = Date.now()) => rec?.r ? 'read' : now - at(n) < DAY ? 'new' : 'un';

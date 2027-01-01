@@ -322,7 +322,7 @@ const newsAll = () => Array.from({ length: Stories.count() }, (_, i) => Stories.
 const newsN = t => newsAll().filter(n => sst(n) === t).length;
 function openStory(n) { sn = n; if (!srec(n)?.r) Store.add(Stories.id(n), 'r', 1); go('story'); }
 const laterBtn = (n, id) => { const on = !!srec(n)?.l; return h('button', { id, type: 'button', className: 'ltr', 'aria-pressed': String(on), onclick: () => { Store.add(Stories.id(n), 'l', on ? 0 : 1); render(); } }, on ? '✓ あとで読む' : 'あとで読む'); };
-const thumb = x => x.br.length ? h('img', { src: `img/${x.br[0]}.webp`, alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { className: 'nph' }, Icon('loaf'));
+const thumb = x => x.sc?.k === '+' || x.sc?.k === '/' ? h('span', { className: 'tsc' }, Scene.draw({ k: '+', r: [x.sc.r[0]].map(([, k]) => ['', k, null]) }).querySelector('.scv')) : x.br.length ? h('img', { src: `img/${x.br[0]}.webp`, alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { className: 'nph' }, Icon('loaf'));
 const sTag = n => h('em', { className: 'stg ' + sst(n) }, ST[sst(n)]);
 const newsItem = (n, later = true) => { const x = Stories.get(n); return h('li', {}, h('button', { id: 'st' + n, type: 'button', className: 'nwi', onclick: () => openStory(n) }, thumb(x), h('span', {}, h('small', {}, sTag(n), ` ${Stories.when(n)}　${x.k}${x.again ? '　おさらい' : ''}`), h('b', {}, x.t))), later ? laterBtn(n, 'lt' + n) : null); };
 function newsBox() {
@@ -337,7 +337,7 @@ function newsView() {
   const seg = (k, rows, cur) => h('div', { className: 'seg' }, rows.map(([v, t]) => h('button', { id: `nw-${k}-${v}`, type: 'button', 'aria-pressed': String(cur === v), onclick: () => { nw[k] = v; if (k === 'kind') nw.tab = ''; render(); } }, t)));
   return [
     h('section', { className: 'top' }, h('div', { className: 'in' }, h('h1', {}, 'パンの読み物'), h('p', { className: 'lead' }, h('span', {}, '毎日9時、12時、18時に1本ずつ届きます。'), h('span', {}, '届いて24時間は「新着」、その後は「未読」です。')),
-      seg('kind', [['', 'すべて'], ['パン', 'パン'], ['国', '国'], ['歴史', '歴史'], ['文化', '文化']], nw.kind))),
+      seg('kind', [['', 'すべて'], ['パン', 'パン'], ['国', '国'], ['飲み物', '飲み物'], ['マナー', 'マナー'], ['歴史', '歴史'], ['文化', '文化']], nw.kind))),
     h('div', { className: 'in narrow nt' }, seg('tab', [['new', '新着'], ['un', '未読'], ['later', 'あとで読む'], ['read', '既読'], ['all', 'すべて']].map(([v, t]) => [v, `${t} ${all.filter(is[v]).length}`]), tab),
       list.length ? h('ul', { className: 'nwf' }, list.slice(0, 60).map(n => newsItem(n))) : h('p', { className: 'ntn' }, { new: '新着はありません。次の時刻に届きます。', un: '未読はありません。', later: 'あとで読みたいものに印を付けると、ここに並びます。', read: '読んだものが、ここに並びます。', all: 'まだ届いていません。' }[tab]),
       h('p', { className: 'note' }, left ? `試験の前日まで、あと${left}本届きます。` : '配信は終わりました。いつでも読み直せます。')),
@@ -347,16 +347,19 @@ function storyView() {
   const n = sn, x = Stories.get(n), br = x.br.map(Breads.get).filter(Boolean), ls = x.l.map(i => LA.find(l => l.id === i)).filter(Boolean), all = newsAll(), next = all.filter(i => sst(i) !== 'read').at(-1);
   const mapBox = h('div', { className: 'mpb' });
   if (x.m) Stories.load(() => window.loadData ? loadData('map.json') : fetch('map.json').then(r => r.json())).then(() => mapBox.replaceChildren(Stories.draw(x.m))).catch(() => mapBox.remove());
+  const askS = web => Ask.open({ title: x.t, web, chips: web ? [`「${x.t}」について、最近の話題を調べて`, 'おすすめの組み合わせや、新しい流行を調べて', '海外ではどう楽しまれている?'] : ['もう少しくわしく教えて', '覚え方のコツを教えて', '試験ではどう問われる?'], data: `${x.t}\n${x.b.join('\n')}\n${x.w ? `ネットの話: ${x.w}\n` : ''}覚える点: ${x.pt}\n${br.map(Breads.text).join('\n')}\n\n${ls.map(ltext).join('\n\n')}` });
   const quiz = () => { const o = breadPool(), pool = [...new Set([...o, ...br])], items = [...BreadQuiz.make(br, pool, { t: 'pic', dir: 'n' }), ...BreadQuiz.make(br, pool, {})]; if (!items.length) return; bq = { items, i: 0, from: 'story' }; view = 'bq'; saveBq(); render(true); };
   return h('article', { className: 'in narrow les sty' },
     h('div', { className: 'qhead' }, h('span', {}, `${Stories.when(n)}　${x.k}${x.again ? '　おさらい' : ''}`), h('button', { id: 'stb', type: 'button', onclick: () => go('news') }, '一覧に戻る')),
     h('h1', {}, x.t),
-    br.length ? h('div', { className: 'sth n' + Math.min(4, br.length) }, br.slice(0, 4).map(b => h('figure', {}, h('img', { src: Breads.src(b), alt: b.n + 'のイラスト', width: 480, height: 360 }), h('figcaption', {}, b.n)))) : null,
-    h('p', {}, x.b[0]), x.m ? mapBox : null, x.b.slice(1).map(p => h('p', {}, p)), Fig.mini(x.f),
+    x.sc ? Scene.draw({ ...x.sc, r: x.sc.r?.map(([t, k, b, m]) => [t, k, b ? `img/${b}.webp` : null, m]) }) : br.length ? h('div', { className: 'sth n' + Math.min(4, br.length) }, br.slice(0, 4).map(b => h('figure', {}, h('img', { src: Breads.src(b), alt: b.n + 'のイラスト', width: 480, height: 360 }), h('figcaption', {}, b.n)))) : null,
+    h('p', {}, x.b[0]), x.m ? mapBox : null, ...x.b.slice(1).map(p => h('p', {}, p)), x.f ? Fig.mini(x.f) : null,
+    x.w ? h('section', { className: 'web' }, h('h2', {}, 'ネットで広げる'), h('p', {}, x.w), h('p', { className: 'note' }, x.u.length ? ['2027年1月1日に調べました。試験の範囲の外の話も含みます。参考: ', ...x.u.flatMap(([t, u], i) => [i ? '、' : '', h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t)])] : '2級のテキストの内容と、組み合わせの考え方をもとにしています。'),
+      h('button', { id: 'stw', type: 'button', className: 'akb', onclick: () => askS(true) }, '最新の情報をAIで調べる')) : null,
     h('section', { className: 'pts' }, h('h2', {}, Icon('loaf'), 'ここだけ覚える'), h('p', { style: 'margin:0;font-weight:700' }, x.pt)),
     br.length ? [h('h2', {}, Icon('croissant'), 'パンのカード'), ...br.map(b => Breads.learn(b)), h('p', { className: 'note' }, '絵を押すと、大きな絵と、本物の写真を探すリンクが出ます。'),
       h('button', { id: 'stq', type: 'button', className: 'cta', onclick: quiz }, `クイズで確かめる(${br.length * 2}問)`)] : null,
-    h('div', { className: 'marks' }, laterBtn(n, 'stl'), h('button', { id: 'stu', type: 'button', onclick: () => { Store.add(x.id, 'r', 0); go('news'); } }, '未読に戻す'), askBtn(() => Ask.open({ title: x.t, chips: ['もう少しくわしく教えて', '覚え方のコツを教えて', '試験ではどう問われる?'], data: `${x.t}\n${x.b.join('\n')}\n覚える点: ${x.pt}\n${br.map(Breads.text).join('\n')}\n\n${ls.map(ltext).join('\n\n')}` }))),
+    h('div', { className: 'marks' }, laterBtn(n, 'stl'), h('button', { id: 'stu', type: 'button', onclick: () => { Store.add(x.id, 'r', 0); go('news'); } }, '未読に戻す'), askBtn(() => askS(false))),
     ls.map(l => h('p', {}, h('button', { type: 'button', className: 'link', onclick: () => go('lesson', l) }, `テキストで確認: ${l.grade}級 ${l.t}`))),
     next !== undefined && next !== n ? h('button', { id: 'stn', type: 'button', className: 'ghost stn', onclick: () => openStory(next) }, `次の未読: ${Stories.get(next).t}`) : null);
 }
@@ -589,7 +592,7 @@ async function boot(hot) {
     const [d, l] = await Promise.all(['questions.json', 'lessons.json'].map(async f => window.loadData ? loadData(f) : (await fetch(f)).json()));
     LA = l; QA = d.questions; CHS = d.chapters; MK = d.mocks || {}; byId = Object.fromEntries(QA.map(q => [q.id, q]));
     const br = await (window.loadData ? loadData('breads.json') : fetch('breads.json').then(r => r.json())).catch(() => []);   // 絵がなくても学習は続けられる
-    const ss = await (window.loadData ? loadData('stories.json') : fetch('stories.json').then(r => r.json())).catch(() => []); Stories.init(ss, h, s);
+    const ss = await (window.loadData ? loadData('stories.json') : fetch('stories.json').then(r => r.json())).catch(() => []); Stories.init(ss, h, s); Scene.init(h);
     Breads.init(br, h, { lesson: id => LA.find(x => x.id === id), go: x => go('lesson', x), ask: askB }); Ask.init(h); useGrade(set.g === 2 ? 2 : 3);
   } catch (e) { if (e?.gate) return e.gate(app, h); app.replaceChildren(h('p', { className: 'in load' }, '問題を読み込めませんでした。ページを開き直してください。')); return; }
   let z = hot?.quiz; if (!z) try { z = JSON.parse(localStorage.getItem('pancier-quiz')); } catch {}
